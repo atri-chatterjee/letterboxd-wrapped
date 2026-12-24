@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { parseDay } from '../../data/dates.js'
 import { isLoaded } from '../../data/images.js'
 import Poster from '../../ui/Poster.jsx'
@@ -7,6 +7,7 @@ import { getCardText } from '../cardText.js'
 import { averageText, monthName } from '../format.js'
 import Subtitle from './Subtitle.jsx'
 import { useBox } from './useBox.js'
+import CountUp from './CountUp.jsx'
 
 // Known from the start, so the layout never changes when the images arrive.
 const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
@@ -100,7 +101,7 @@ export function Total({ stats }) {
       <div className="split" data-wall={hasWall}>
         <h2 className="tally" style={{ '--digits': String(count).length }}>
           <span className="sr-only">{title}</span>
-          <span className="tally-number" data-count={count} style={{ '--count': count }} aria-hidden="true" />
+          <CountUp count={count} />
           <span aria-hidden="true">{title.split(' ')[1]}</span>
         </h2>
         {hasWall ? (
@@ -157,9 +158,21 @@ const longestWord = (title) => Math.max(...title.split(/\s+/).map((word) => word
 export function Streak({ stats }) {
   const { title, subtitle } = getCardText('streak', stats)
   const { days } = stats.longestStreak
+  // The height left under the heading, which may wrap. Short tall screens size the posters by it.
+  const body = useRef(null)
+  const [room, setRoom] = useState(null)
+  useLayoutEffect(() => {
+    const heading = body.current.firstElementChild
+    const measure = () => setRoom(body.current.clientHeight - heading.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(body.current)
+    observer.observe(heading)
+    return () => observer.disconnect()
+  }, [])
   return (
     <>
-      <div className="streak-body">
+      <div className="streak-body" ref={body} style={{ '--room': room === null ? undefined : `${room}px` }}>
         <Title className="focus-in">{title}</Title>
         <div className="strip" style={{ '--length': getStripLength(days) }} aria-hidden="true">
           <div className="strip-days">

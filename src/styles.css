@@ -170,7 +170,7 @@ button:disabled { cursor: default; }
 .countdown::before, .countdown::after { content: ''; grid-area: 1 / 1; border: 3px solid var(--dim); border-radius: 50%; }
 .countdown::before { width: 76cqmin; height: 76cqmin; }
 .countdown::after { width: 66cqmin; height: 66cqmin; }
-.countdown span { grid-area: 1 / 1; font: 400 44cqmin/1 var(--title-font); font-variant-numeric: lining-nums; }
+.countdown span { grid-area: 1 / 1; font: 400 44cqmin/1 var(--title-font); }
 
 .list { width: 100%; max-width: 54rem; display: grid; gap: clamp(0.75rem, 2dvh, 1.25rem); }
 .list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; }
@@ -191,6 +191,11 @@ button:disabled { cursor: default; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes push-in { from { transform: scale(1); } to { transform: scale(1.045); } }
 @keyframes focus-in { from { opacity: 0; filter: blur(0.12em); } to { opacity: 1; filter: blur(0); } }
+/* iPhones and iPads can leave the last blurred frame on screen, so there it is a plain fade.
+   Only WebKit on iOS knows -webkit-touch-callout; this redefinition replaces the one above. */
+@supports (-webkit-touch-callout: none) {
+  @keyframes focus-in { from { opacity: 0; } to { opacity: 1; } }
+}
 @keyframes cut-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sweep { to { --sweep: 360deg; } }
 @keyframes grain {

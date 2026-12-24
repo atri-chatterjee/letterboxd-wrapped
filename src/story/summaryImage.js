@@ -109,6 +109,26 @@ function drawName(ctx, colors, logo, x, base) {
   ctx.fillText('Wrapped', x + (right - left) * scale + size * 0.28, base)
 }
 
+/**
+ * Where the ink of `string` lies around the point it is drawn at, read from the pixels.
+ * measureText can't be asked: WebKit draws the lining digits but gives the old-style ones' bounds.
+ */
+function measureInk(string, font) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 800 })
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const [x, y] = [200, 550]
+  ctx.font = font
+  ctx.fillText(string, x, y)
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  let [left, right, top, bottom] = [canvas.width, 0, canvas.height, 0]
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 128) continue
+    const [px, py] = [(i >> 2) % canvas.width, Math.floor((i >> 2) / canvas.width)]
+    ;[left, right, top, bottom] = [Math.min(left, px), Math.max(right, px + 1), Math.min(top, py), Math.max(bottom, py + 1)]
+  }
+  return { left: x - left, right: right - x, ascent: y - top, descent: bottom - y }
+}
+
 /** Draws from the bottom up; the green field with the year takes whatever height is left. */
 function draw(ctx, { year, films, facts, type }, images, logo) {
   const colors = getColors()
@@ -129,7 +149,7 @@ function draw(ctx, { year, films, facts, type }, images, logo) {
 
   let y = height - FOOTER - GAP
   if (type) {
-    const name = fitText(ctx, type, serif, 92, 60, INNER)
+    const name = fitText(ctx, type, serif, 92, 48, INNER) // 48 leaves room for every name in full
     text(name, MARGIN, y - 14, colors.light)
     y -= 92 + GAP
   }
@@ -160,15 +180,18 @@ function draw(ctx, { year, films, facts, type }, images, logo) {
   }
 
   // The year fills the width, measured by its ink so it lines up with the margin.
-  ctx.font = serif(400)
-  const wide = ctx.measureText(String(year))
-  const size = (400 * INNER) / (wide.actualBoundingBoxLeft + wide.actualBoundingBoxRight)
-  ctx.font = serif(size)
-  const ink = ctx.measureText(String(year))
-  const base = edge - (hasPosters ? POSTER.height / 2 + 44 : GAP) - ink.actualBoundingBoxDescent
-  text(String(year), MARGIN + ink.actualBoundingBoxLeft, base, '#fff')
+  const wide = measureInk(String(year), serif(400))
+  const size = (400 * INNER) / (wide.left + wide.right)
+  const ink = measureInk(String(year), serif(size))
   ctx.font = sans(46)
-  text('My year in film', MARGIN, base - ink.actualBoundingBoxAscent - 36, '#fff')
+  const label = ctx.measureText('My year in film').actualBoundingBoxAscent
+  // Label and year together sit halfway down the green that is clear of the posters.
+  const clear = hasPosters ? edge - POSTER.height / 2 : edge
+  const space = (clear - label - 36 - ink.ascent - ink.descent) / 2
+  const base = clear - space - ink.descent
+  text('My year in film', MARGIN, base - ink.ascent - 36, '#fff')
+  ctx.font = serif(size)
+  text(String(year), MARGIN + ink.left, base, '#fff')
 }
 
 /** Makes the 9:16 summary, from getSummary, as a PNG, without anything leaving the browser. */

@@ -10,7 +10,8 @@ const CARD_FILMS = {
   rewatches: (stats) => [stats.rewatches.mostRewatched],
   oldest: (stats) => [stats.oldestFilm],
   'first-last': (stats) => [stats.firstFilm, stats.lastFilm],
-  summary: (stats) => stats.topReleases,
+  // A year with no releases shows its best films of any year there.
+  summary: (stats) => (stats.topReleases.length ? stats.topReleases : stats.rankedFilms.slice(0, TOP_FILM_COUNT)),
 }
 
 const BATCH = 5 // small, because a batch is only answered when its slowest film is
@@ -91,14 +92,12 @@ export const answersFor = (films, posters) =>
   Object.fromEntries(films.map((film) => [keyOf(film), posters[keyOf(film)]]).filter(([, answer]) => answer))
 
 /**
- * The best films released in the year. If a lookup failed, its film stays. Films known to have no poster make way for the
+ * The best of these films, given in ranked order. If a lookup failed, its film stays. Films known to have no poster make way for the
  * next best, unless that leaves too few for the card. Then all stay, and none has a
  * poster: the card shows them as text. A poster still being looked up is undefined.
  */
-function pickReleases(stats, posters) {
-  const films = stats.rankedFilms
-    .filter((film) => film.year === stats.year)
-    .map((film) => ({ ...film, details: posters[keyOf(film)] }))
+function pickBest(ranked, posters) {
+  const films = ranked.map((film) => ({ ...film, details: posters[keyOf(film)] }))
   const kept = films.filter(({ details }) => !details || details.poster)
   if (kept.length < Math.min(3, films.length)) return films.slice(0, TOP_FILM_COUNT).map(({ details, ...film }) => ({ ...film, poster: null }))
   return kept.slice(0, TOP_FILM_COUNT).map(({ details, ...film }) => ({ ...film, poster: details && details.poster }))
@@ -114,13 +113,14 @@ export function withPosters(stats, posters) {
   const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
   const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
   const known = stats.rankedFilms.filter((film) => posters[keyOf(film)]?.poster)
-  const topReleases = pickReleases(stats, posters)
+  const topReleases = pickBest(stats.rankedFilms.filter((film) => film.year === stats.year), posters)
   return {
     ...stats,
     // The number 1 film can change when one without a poster makes way.
     reviews: { ...stats.reviews, ofTopFilm: reviewOfTop(stats.reviews.byFilm, topReleases) },
     posterWall: [...byKey(stats.credits)].map(([key, film]) => ({ ...film, poster: posters[key] && posters[key].poster })),
     topReleases,
+    bestFilms: pickBest(stats.rankedFilms, posters), // from any release year
     genreFilms: pickGenreFilms(known.map((film) => ({ ...film, ...posters[keyOf(film)] }))),
     genresPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
     rewatches: {
