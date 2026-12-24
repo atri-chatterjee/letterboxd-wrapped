@@ -1,7 +1,6 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import { parseDay } from '../src/data/dates.js'
-import { enrichEntries } from '../src/data/enrich.js'
 import { parseDiary } from '../src/data/parseDiary.js'
 import { findDiaryPath, parseExport } from '../src/data/parseExport.js'
 import { diary, diaryCsv } from './helpers.js'
@@ -87,19 +86,5 @@ describe('parseExport', () => {
     await expect(parseExport(await zipOf({ 'diary.csv': diaryCsv([]) }))).rejects.toMatchObject({
       code: 'empty-diary',
     })
-  })
-})
-
-describe('enrichEntries', () => {
-  it('passes entries through without a lookup and looks each film up once with one', async () => {
-    const entries = diary([['2026-01-01', 'A'], ['2026-01-02', 'A'], ['2026-01-03', 'B']])
-    expect(await enrichEntries(entries)).toBe(entries)
-    const calls = []
-    const enriched = await enrichEntries(entries, async ({ title }) => {
-      calls.push(title)
-      return title === 'A' ? { runtime: 90 } : null
-    })
-    expect(calls).toEqual(['A', 'B'])
-    expect(enriched.map((e) => e.details?.runtime ?? null)).toEqual([90, 90, null])
   })
 })

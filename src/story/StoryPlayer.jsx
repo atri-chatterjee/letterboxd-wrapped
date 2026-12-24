@@ -1,6 +1,8 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { getCards, hasGenres } from './cards.js'
+import { preload } from '../data/images.js'
+import { getPeep } from './peeps.js'
 import Countdown from './Countdown.jsx'
 import IconButton from './IconButton.jsx'
 import { PACE } from './pace.js'
@@ -18,16 +20,26 @@ const FIRST_CARDS = [{ id: 'opening', seconds: 4 }, { id: 'total', seconds: 5 }]
  * One year's story; give each year its own `key`, so nothing carries over from the last one.
  * `stats` is null until the films are settled. onSettle asks for that at once, when a card needs them.
  */
-export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear, onForget, onExit }) {
+export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear, onForget }) {
   // Settled together with the films, so the progress bar never changes once it shows.
   const [settledCards, setSettledCards] = useState(null)
   if (stats && !settledCards) setSettledCards(getCards(stats))
   const cards = settledCards ?? FIRST_CARDS
+  // Fetched as soon as the type is settled, so it's there when its slide comes up.
+  const peep = getPeep(stats?.moviegoerType)
+  useEffect(() => {
+    if (peep) preload(peep, () => {})
+  }, [peep])
   // The genre card is passed over if its films still aren't known when it's due.
   const skipped = !stats || hasGenres(stats) ? null : cards.findIndex(({ id }) => id === 'genres')
   const reducedMotion = useReducedMotion()
-  const { index, run, go, restart, paused, togglePaused, running, onPointerDown } =
-    usePlayback(cards.length, onExit, reducedMotion ? 0 : COUNTDOWN, skipped)
+  // Closing goes to the summary. The films are settled in the same update, so its place among the cards is known.
+  const close = (finish) => {
+    onSettle()
+    finish()
+  }
+  const { index, run, go, restart, finish, paused, togglePaused, running, onPointerDown } =
+    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, skipped)
   // Before anything is painted, so a card never shows without its films.
   useLayoutEffect(() => {
     if (index > 0 && !stats) onSettle()
@@ -77,7 +89,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
           ))}
         </div>
         <div className="story-controls">
-          <IconButton label="Close" edge="left" onClick={onExit} />
+          {/* The summary has nowhere to close to. Hidden rather than removed, so nothing moves. */}
+          <IconButton label="Close" edge="left" onClick={() => close(finish)} style={{ visibility: isLast ? 'hidden' : undefined }} />
           {!waits && (
             <IconButton label={paused ? 'Play' : 'Pause'} edge="right" onClick={togglePaused} />
           )}

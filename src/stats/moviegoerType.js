@@ -40,10 +40,11 @@ export function rankTypes(stats, details = null) {
 
 /**
  * Returns { id, name, rule } for the habit that stands out most in a year's diary, or null
- * when there are too few entries to say. The same diary always gets the same type.
+ * when there are too few entries to say. `taken` holds the ids other years already have; those are
+ * passed over, except the fallback. The same diary and `taken` always get the same type.
  */
-export function getMoviegoerType(stats, details = null) {
+export function getMoviegoerType(stats, details = null, taken = new Set()) {
   if (stats.totalEntries < MIN_ENTRIES_FOR_TYPE) return null
-  const [{ id, name, rule }] = rankTypes(stats, details)
+  const { id, name, rule } = rankTypes(stats, details).find((type) => type.id === STEADY.id || !taken.has(type.id))
   return { id, name, rule }
 }

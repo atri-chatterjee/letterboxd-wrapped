@@ -15,7 +15,8 @@ const getLine = (title) =>
 /** Counts down to the best one, which gets the most room. */
 export function TopFilms({ stats }) {
   const [topReleases] = useState(stats.topReleases) // as known when the card comes up, so no film is swapped
-  const { list, subtitle } = getCardText('top-films', { ...stats, topReleases })
+  const [reviews] = useState(stats.reviews)
+  const { list, quote, subtitle } = getCardText('top-films', { ...stats, topReleases, reviews })
   const hasPosters = HAS_POSTERS && topReleases.some((film) => film.poster !== null)
   // A poster that was still being looked up can arrive while the card is up.
   const latest = ({ title, year, poster }) =>
@@ -26,16 +27,22 @@ export function TopFilms({ stats }) {
   return (
     <>
       <ol className="top-films" data-posters={hasPosters} style={{ '--rows': Math.min(5, list.length - 1), '--columns': list.length > 6 ? 2 : 1, '--share': list.length > 6 ? '1fr' : '1.4fr' }}>
-        {list.map(({ label, value, film }, i) => (
-          <li key={i} className="top-film focus-in" style={{ '--at': `${revealAt(i + 1)}s`, '--line': getLine(label) }}>
-            {hasPosters && <Poster film={{ ...film, poster: latest(film) }} aria-hidden="true" />}
-            <span className="rank" aria-hidden="true">{i + 1}</span>
-            <div>
-              <p className="film-title">{label}</p>
-              <p className="film-value">{value}</p>
-            </div>
-          </li>
-        ))}
+        {list.map(({ label, film }, i) => {
+          const review = i === 0 && quote && <blockquote className="top-quote">“{quote}”</blockquote>
+          // It goes under the poster; without one, under the title.
+          const underPoster = hasPosters && Boolean(latest(film))
+          return (
+            <li key={i} className="top-film focus-in" data-quoted={review ? true : undefined} style={{ '--at': `${revealAt(i + 1)}s`, '--line': getLine(label) }}>
+              {hasPosters && <Poster film={{ ...film, poster: latest(film) }} aria-hidden="true" />}
+              <span className="rank" aria-hidden="true">{i + 1}</span>
+              <div>
+                <p className="film-title">{label}</p>
+                {!underPoster && review}
+              </div>
+              {underPoster && review}
+            </li>
+          )
+        })}
       </ol>
       <Subtitle at={revealAt(1) + 0.5}>{subtitle}</Subtitle>
     </>

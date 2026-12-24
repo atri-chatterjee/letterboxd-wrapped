@@ -10,10 +10,10 @@ const isFilm = (film) =>
   film.title.length <= 300 &&
   (film.year === null || Number.isInteger(film.year))
 
-async function readFilms(request) {
+async function readFilms(body) {
   const chunks = []
   let size = 0
-  for await (const chunk of request) {
+  for await (const chunk of body) {
     size += chunk.length
     if (size > MAX_BODY) return null
     chunks.push(chunk)
@@ -27,47 +27,62 @@ async function readFilms(request) {
 }
 
 /**
- * Handles POST [{ title, year }] and answers per film with { poster, genres }, plus isShow for a TV show, or null if its lookup failed.
- * If every lookup failed it answers 502, so the app knows not to send the rest. If the page goes away, its lookups are dropped.
+ * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show, or null if its lookup failed.
+ * If every lookup failed the status is 502, so the app knows not to send the rest. Resolves to { status, body }, or to
+ * null once `signal` aborts because the page has gone: its lookups are dropped.
  */
-export function createPostersHandler({ findFilm, warn }) {
+async function answerPosters({ method, type, body, signal }, { findFilm, warn }) {
+  if (method !== 'POST') return { status: 405, body: { error: 'Use POST.' } }
+  // Browsers won't let another website send JSON here without permission.
+  if (!type?.startsWith('application/json')) return { status: 415, body: { error: 'Send JSON.' } }
+  const films = await readFilms(body ?? []).catch(() => null)
+  if (signal.aborted) return null
+  if (!films) return { status: 400, body: { error: 'Send a list of films.' } }
+
+  const results = await Promise.allSettled(films.map(({ title, year }) => findFilm({ title, year }, signal)))
+  if (signal.aborted) return null
+  const failed = results.filter((result) => result.status === 'rejected')
+  if (failed.length) {
+    // Only a count and a status: titles and the request URL, which holds the key, stay out of the log.
+    const status = failed.map(({ reason }) => /^TMDB answered \d+$/.exec(reason?.message)?.[0]).find(Boolean)
+    warn(`Posters: ${failed.length} of ${films.length} lookups failed. ${status ?? "TMDB couldn't be reached"}.`)
+  }
+  if (failed.length && failed.length === films.length) return { status: 502, body: { error: "TMDB didn't answer." } }
+  return { status: 200, body: results.map((result) => (result.status === 'fulfilled' ? result.value : null)) }
+}
+
+/** For the dev server: Node's (request, response). */
+export function createPostersHandler(options) {
   return async (request, response) => {
-    const send = (status, body) => {
-      response.statusCode = status
-      response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify(body))
-    }
-    if (request.method !== 'POST') return send(405, { error: 'Use POST.' })
-    // Browsers won't let another website send JSON here without permission.
-    if (!request.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'Send JSON.' })
     const gone = new AbortController()
     response.on('close', () => gone.abort())
-    const films = await readFilms(request).catch(() => null)
-    if (gone.signal.aborted) return
-    if (!films) return send(400, { error: 'Send a list of films.' })
+    const { method, headers } = request
+    const answer = await answerPosters({ method, type: headers['content-type'], body: request, signal: gone.signal }, options)
+    if (!answer) return
+    response.statusCode = answer.status
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(answer.body))
+  }
+}
 
-    const results = await Promise.allSettled(films.map(({ title, year }) => findFilm({ title, year }, gone.signal)))
-    if (gone.signal.aborted) return
-    const failed = results.filter((result) => result.status === 'rejected')
-    if (failed.length) {
-      // Only a count and a status: titles and the request URL, which holds the key, stay out of the log.
-      const status = failed.map(({ reason }) => /^TMDB answered \d+$/.exec(reason?.message)?.[0]).find(Boolean)
-      warn(`Posters: ${failed.length} of ${films.length} lookups failed. ${status ?? "TMDB couldn't be reached"}.`)
-    }
-    if (failed.length && failed.length === films.length) return send(502, { error: "TMDB didn't answer." })
-    send(200, results.map((result) => (result.status === 'fulfilled' ? result.value : null)))
+/** For Vercel: a web Request in, a web Response out. */
+export function createPostersEndpoint(options) {
+  return async ({ method, headers, body, signal }) => {
+    const answer = await answerPosters({ method, type: headers.get('content-type'), body, signal }, options)
+    return answer ? Response.json(answer.body, { status: answer.status }) : new Response(null, { status: 499 }) // nobody is left to read it
   }
 }
 
 /**
  * Looks up posters inside the dev server, so the TMDB key never reaches the browser.
- * The app only learns whether posters are available. Builds have no server: always false.
+ * The app only learns whether posters are available. A build has them only on Vercel (`hosted`, set by
+ * the build command in vercel.json), where api/posters.js answers. Any other build has no server.
  */
-export function postersPlugin({ apiKey }) {
+export function postersPlugin({ apiKey, hosted = false }) {
   return {
     name: 'posters',
     config: (_, { command }) => ({
-      define: { 'import.meta.env.HAS_POSTERS': JSON.stringify(command === 'serve' && Boolean(apiKey)) },
+      define: { 'import.meta.env.HAS_POSTERS': JSON.stringify(Boolean(apiKey) && (command === 'serve' || hosted)) },
     }),
     configureServer(server) {
       if (!apiKey) return

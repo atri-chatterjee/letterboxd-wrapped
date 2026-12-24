@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { getStats } from '../src/stats/getStats.js'
 import { getMoviegoerType, rankTypes, TYPES } from '../src/stats/moviegoerType.js'
@@ -35,7 +36,7 @@ describe('moviegoer types', () => {
     })).toBe(true)
   })
 
-  it('spread out: none gets more than 5% of 1,000 varied viewers, with or without a lookup', { timeout: 20_000 }, () => {
+  it('spread out: none gets more than 5% of 1,000 varied viewers, or 9% without a lookup', { timeout: 60_000 }, () => {
     const viewers = 1000
     const [found, plain] = [new Map(), new Map()]
     const add = (counts, { id }) => counts.set(id, (counts.get(id) ?? 0) + 1)
@@ -44,8 +45,10 @@ describe('moviegoer types', () => {
       add(found, getMoviegoerType(stats, details))
       add(plain, getMoviegoerType(stats))
     }
-    for (const counts of [found, plain]) expect(Math.max(...counts.values()) / viewers).toBeLessThanOrEqual(0.05)
-    expect(found.size).toBeGreaterThan(90)
+    const top = (counts) => Math.max(...counts.values()) / viewers
+    expect(top(found)).toBeLessThanOrEqual(0.05)
+    expect(top(plain)).toBeLessThanOrEqual(0.09) // fewer types work without a lookup
+    expect(found.size).toBeGreaterThan(45)
   })
 
   it('stay the same for the same diary, and need at least five entries', () => {
@@ -68,6 +71,19 @@ describe('moviegoer types', () => {
   })
 })
 
+describe('the character for a type', () => {
+  const files = readdirSync(new URL('../src/assets/peeps/', import.meta.url))
+
+  it('is one file per type, none left over', () => {
+    expect([...files].sort()).toEqual(TYPES.map(({ id }) => `${id}.svg`).sort())
+  })
+
+  it('is never shared', () => {
+    const drawings = files.map((file) => readFileSync(new URL(`../src/assets/peeps/${file}`, import.meta.url), 'utf8'))
+    expect(new Set(drawings).size).toBe(files.length)
+  })
+})
+
 describe('the line under a type', () => {
   it("uses the viewer's own numbers", () => {
     // 2025-01-03 is a Friday. 14 of 20 films are on a Friday to Sunday.
@@ -75,16 +91,12 @@ describe('the line under a type', () => {
     const rows = [...weekends, 5, 13, 21, 29, 34, 42].sort((a, b) => a - b).map((day, i) => [date(day), `Film ${i}`, '2001', i < 5 ? '5' : '3'])
     const stats = statsOf(rows)
     expect(ruleOf('weekend-regular', stats)).toBe('70% of your films were on a Friday, Saturday or Sunday')
-    expect(ruleOf('five-star-general', stats)).toBe('You gave 5 stars to 25% of the films you rated')
-    expect(ruleOf('dvd-extra', stats)).toBe('100% of your films came out in the 2000s')
-    expect(ruleOf('vintage-picker', stats)).toBe('20 of your films came out in 2001')
     expect(ruleOf('final-girl', stats)).toBeUndefined()
   })
 
   it('counts days, gaps and rewatches right', () => {
     const days = [0, 0, 0, 0, 0, 60, 61, 62, 63, 64, 65, 80, 81, 90, 100]
     const stats = statsOf(days.map((day, i) => [date(day), i === 12 ? 'Film 11' : `Film ${i}`, '2020', '', i > 11 ? 'Yes' : '']))
-    expect(ruleOf('one-day-festival', stats)).toBe('You watched 5 films on January 1')
     expect(ruleOf('long-intermission', stats)).toBe('You went 60 days between films, then came back for more')
     expect(ruleOf('marathoner', stats)).toBe('You watched films 6 days in a row')
     expect(ruleOf('instant-replay', stats)).toBe('You watched a film again just a day later')

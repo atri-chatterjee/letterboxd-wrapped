@@ -1,5 +1,7 @@
 import Title from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
+import { getPeep } from '../peeps.js'
+import RedCarpet from './RedCarpet.jsx'
 import Subtitle from './Subtitle.jsx'
 
 /** The curtain opens on the year. */
@@ -15,15 +17,16 @@ export function Opening({ stats }) {
   )
 }
 
-/** The curtain closes, and the viewer gets a star's billing on it. */
+/** The viewer gets a star's billing at their own premiere. */
 export function MoviegoerType({ stats }) {
   const { title, subtitle } = getCardText('type', stats)
   return (
     <>
       <div className="billing push-in">
-        <p className="cut-in" style={{ '--at': '1s' }}>Starring you as</p>
+        <p className="cut-in" style={{ '--at': '0.3s' }}>Starring you as</p>
         <Title className="focus-in">{title}</Title>
       </div>
+      <RedCarpet peep={getPeep(stats.moviegoerType)} />
       <Subtitle at={2.6}>{subtitle}</Subtitle>
     </>
   )

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "POSTERS_API=1 npm run build",
+  "functions": {
+    "api/posters.js": { "maxDuration": 60, "supportsCancellation": true }
+  }
+}

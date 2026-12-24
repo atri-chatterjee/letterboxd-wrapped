@@ -22,15 +22,15 @@ export function getWeekPosters({ credits, posterWall }, isLoaded) {
   return Array.from({ length: 7 }, (_, day) => getShown(viewings.filter(({ weekday }) => weekday === day), isLoaded))
 }
 
-/** Days side by side, each with its name, how many films it had, and their posters. */
-function Days({ days, posters, counts, fit, className, firstRow }) {
+/** Days side by side, each with its name and posters. */
+function Days({ days, posters, fit, className, firstRow }) {
   const { across, onTop, perLine, poster } = fit
   const layout = { '--across': across, '--per-line': perLine, '--poster': `${poster}px`, '--gap': `${poster * POSTER_GAP}px` }
   return (
     <div className={`week-days ${className}`} data-on-top={onTop} style={layout}>
       {days.map((day, i) => (
         <div key={day} className="week-day line-in" style={{ '--i': firstRow + i * 0.5 }}>
-          <p><span>{weekdayName(day).slice(0, 3)}</span> <b>{counts[day]}</b></p>
+          <p>{weekdayName(day).slice(0, 3)}</p>
           <div>{posters[day].map((film, j) => <DayPoster key={j} film={film} />)}</div>
         </div>
       ))}
@@ -39,16 +39,15 @@ function Days({ days, posters, counts, fit, className, firstRow }) {
 }
 
 /**
- * The favorite day in large posters, the others smaller below. The counts include films
- * without a poster. Calls onNoLayout, before anything shows, if the posters can't be laid out.
+ * The favorite day in large posters, the others smaller below. Calls onNoLayout, before anything shows, if the posters can't be laid out.
  */
 function Week({ posters, stats, onNoLayout }) {
   const [area, box] = useBox()
-  const { weekdays, favoriteWeekday: { tied, count } } = stats
+  const { tied } = stats.favoriteWeekday
   const favorites = WEEK.filter((day) => tied.includes(day))
   const others = WEEK.filter((day) => !tied.includes(day))
   const font = box ? Math.min(20, Math.max(12, Math.min(box.width, box.height) / 22)) : 12
-  const label = { width: font * (3.4 + String(count).length * 0.65), height: font * 1.4, gap: font * 0.8 }
+  const label = { width: font * 3, height: font * 1.4, gap: font * 0.8 }
   const week = useMemo(
     () => box && getWeek(favorites.map((day) => posters[day].length), others.map((day) => posters[day].length), box.width, box.height, label),
     [box, posters],
@@ -60,15 +59,15 @@ function Week({ posters, stats, onNoLayout }) {
     <div className="week" ref={area} style={{ '--label': `${label.width}px`, '--label-height': `${label.height}px`, '--day-gap': `${label.gap}px`, fontSize: `${font}px` }} aria-hidden="true">
       {week && (
         <>
-          <Days className="week-favorite" days={favorites} posters={posters} counts={weekdays} fit={week.favorite} firstRow={0} />
-          <Days className="week-others" days={others} posters={posters} counts={weekdays} fit={week.others} firstRow={1} />
+          <Days className="week-favorite" days={favorites} posters={posters} fit={week.favorite} firstRow={0} />
+          <Days className="week-others" days={others} posters={posters} fit={week.others} firstRow={1} />
         </>
       )}
     </div>
   )
 }
 
-/** A seating plan: a row per day, a seat per film, velvet for the favorite. */
+/** A seating plan: a row per day, a seat per film, green for the favorite. */
 function Seats({ stats: { weekdays, favoriteWeekday: { tied, count } } }) {
   return (
     <div className="seating" style={{ '--most': count }} aria-hidden="true">

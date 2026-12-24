@@ -10,7 +10,7 @@
 .other-years { display: contents; }
 .other-years button { min-width: 2.75rem; padding-inline: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .other-file { color: var(--dim); font-size: 0.9375rem; }
-.other-file:hover { color: var(--light); }
+.other-file.text-button:hover { color: var(--light); }
 .after-movie button:focus-visible { outline-offset: -2px; } /* clear of the lines above and below */
 
 @media (max-aspect-ratio: 1/1) {

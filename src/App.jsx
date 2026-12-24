@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { preload } from './data/images.js'
 import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from './data/posters.js'
-import { clearDiary, loadDiary, saveDiary } from './data/savedDiary.js'
+import { clearDiary, loadDiary, loadReviews, saveDiary } from './data/savedDiary.js'
 import { clearFilms, loadFilms, saveFilms } from './data/savedFilms.js'
+import { clearTypes, loadTypes, saveType } from './data/savedTypes.js'
 import { getStats, getYears } from './stats/getStats.js'
+import { settleType } from './stats/settleType.js'
 import StoryPlayer from './story/StoryPlayer.jsx'
 import UploadScreen from './ui/UploadScreen.jsx'
 import YearScreen from './ui/YearScreen.jsx'
@@ -12,14 +14,18 @@ const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 
 export default function App() {
   const [entries, setEntries] = useState(loadDiary) // null until there is a diary
+  const [reviews, setReviews] = useState(loadReviews)
   const [year, setYear] = useState(() => entries && getYears(entries)[0])
   const [playing, setPlaying] = useState(false)
   // Settled while the story opens: the diary without TV shows, and what was known about its films then.
-  const [story, setStory] = useState(null) // { entries, details }
+  const [story, setStory] = useState(null) // { entries, details, type }
   const [posters, setPosters] = useState(() => (HAS_POSTERS ? loadFilms() : {})) // { poster, genres, language, average, votes } by filmKey
-  const stats = useMemo(() => (entries ? getStats(entries, year) : null), [entries, year])
+  const stats = useMemo(() => (entries ? getStats(entries, year, null, reviews) : null), [entries, year, reviews])
   const [checked, setChecked] = useState(null) // the stats whose lookup has finished
-  const filmStats = useMemo(() => (story ? getStats(story.entries, year, story.details) : null), [story, year])
+  const filmStats = useMemo(
+    () => (story ? { ...getStats(story.entries, year, story.details, reviews), moviegoerType: story.type } : null),
+    [story, year, reviews],
+  )
   const storyStats = useMemo(
     () => (filmStats && HAS_POSTERS ? withPosters(filmStats, posters) : filmStats),
     [filmStats, posters],
@@ -52,8 +58,14 @@ export default function App() {
   // The list of films and the moviegoer type are settled once per story, so nothing changes while it plays:
   // when the lookup is finished, or when the first card that needs them comes up. A TV show that isn't known
   // by then stays in until the story is started again.
-  const settle = () => setStory((now) => now ?? { entries: withoutShows(entries, posters), details: posters })
   const ready = !HAS_POSTERS || checked === stats
+  const settle = () => {
+    if (story) return
+    const kept = withoutShows(entries, posters)
+    const { type, remember } = settleType(getStats(kept, year, posters), posters, loadTypes(), { finished: ready, hasLookup: HAS_POSTERS })
+    if (remember) saveType(year, type)
+    setStory((now) => now ?? { entries: kept, details: posters, type })
+  }
   useLayoutEffect(() => {
     if (playing && ready) settle()
   }, [playing, ready, stats]) // `stats` too: another year can follow while both stay true
@@ -64,21 +76,19 @@ export default function App() {
     setStory(null)
     setPlaying(true)
   }
-  const stop = () => {
-    setYear(getYears(entries)[0]) // the start page always offers the newest
-    setStory(null)
-    setPlaying(false)
-  }
-
-  const open = (diary) => {
+  const open = (diary, found) => {
+    clearTypes() // a new diary starts afresh
     setEntries(diary)
+    setReviews(found)
     setYear(getYears(diary)[0])
-    saveDiary(diary)
+    saveDiary(diary, found)
   }
   const forget = () => {
     clearDiary()
     clearFilms()
+    clearTypes()
     setPosters({})
+    setReviews([])
     setStory(null)
     setPlaying(false)
     setEntries(null)
@@ -88,7 +98,7 @@ export default function App() {
   if (!entries) {
     screen = <UploadScreen onEntries={open} />
   } else if (!playing) {
-    screen = <YearScreen year={year} onStart={() => play(year)} />
+    screen = <YearScreen onStart={() => play(year)} />
   } else {
     screen = (
       <StoryPlayer
@@ -99,7 +109,6 @@ export default function App() {
         onSettle={settle}
         onYear={play}
         onForget={forget}
-        onExit={stop}
       />
     )
   }

@@ -2,6 +2,7 @@ import { pickGenreFilms } from '../stats/genreFilms.js'
 import { TOP_FILM_COUNT } from '../stats/getStats.js'
 import { getCards } from '../story/cards.js'
 import { filmKey } from './parseDiary.js'
+import { reviewOfTop } from './reviews.js'
 
 // The films each card names. These are looked up first.
 const CARD_FILMS = {
@@ -113,11 +114,13 @@ export function withPosters(stats, posters) {
   const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
   const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
   const known = stats.rankedFilms.filter((film) => posters[keyOf(film)]?.poster)
+  const topReleases = pickReleases(stats, posters)
   return {
     ...stats,
+    // The number 1 film can change when one without a poster makes way.
+    reviews: { ...stats.reviews, ofTopFilm: reviewOfTop(stats.reviews.byFilm, topReleases) },
     posterWall: [...byKey(stats.credits)].map(([key, film]) => ({ ...film, poster: posters[key] && posters[key].poster })),
-    topFilms: stats.topFilms.map(add),
-    topReleases: pickReleases(stats, posters),
+    topReleases,
     genreFilms: pickGenreFilms(known.map((film) => ({ ...film, ...posters[keyOf(film)] }))),
     genresPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
     rewatches: {

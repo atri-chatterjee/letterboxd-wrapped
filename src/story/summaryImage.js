@@ -18,7 +18,7 @@ const sans = (size) => `500 ${size}px "Libre Franklin Variable", sans-serif`
 function getColors() {
   const style = getComputedStyle(document.documentElement)
   return Object.fromEntries(
-    ['picture', 'seat', 'light', 'dim', 'velvet'].map((name) => [name, style.getPropertyValue(`--${name}`)]),
+    ['picture', 'seat', 'light', 'dim', 'green'].map((name) => [name, style.getPropertyValue(`--${name}`)]),
   )
 }
 
@@ -109,7 +109,7 @@ function drawName(ctx, colors, logo, x, base) {
   ctx.fillText('Wrapped', x + (right - left) * scale + size * 0.28, base)
 }
 
-/** Draws from the bottom up; the red field with the year takes whatever height is left. */
+/** Draws from the bottom up; the green field with the year takes whatever height is left. */
 function draw(ctx, { year, films, facts, type }, images, logo) {
   const colors = getColors()
   const { width, height } = IMAGE
@@ -152,7 +152,7 @@ function draw(ctx, { year, films, facts, type }, images, logo) {
   }
 
   const edge = hasPosters ? y - POSTER.height / 2 - 20 : y - 12
-  ctx.fillStyle = colors.velvet
+  ctx.fillStyle = colors.green
   ctx.fillRect(0, 0, width, edge)
   if (hasPosters) {
     films.forEach((film, i) =>
@@ -166,9 +166,9 @@ function draw(ctx, { year, films, facts, type }, images, logo) {
   ctx.font = serif(size)
   const ink = ctx.measureText(String(year))
   const base = edge - (hasPosters ? POSTER.height / 2 + 44 : GAP) - ink.actualBoundingBoxDescent
-  text(String(year), MARGIN + ink.actualBoundingBoxLeft, base, colors.light)
+  text(String(year), MARGIN + ink.actualBoundingBoxLeft, base, '#fff')
   ctx.font = sans(46)
-  text('My year in film', MARGIN, base - ink.actualBoundingBoxAscent - 36, colors.light)
+  text('My year in film', MARGIN, base - ink.actualBoundingBoxAscent - 36, '#fff')
 }
 
 /** Makes the 9:16 summary, from getSummary, as a PNG, without anything leaving the browser. */

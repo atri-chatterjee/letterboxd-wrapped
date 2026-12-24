@@ -5,6 +5,7 @@ import Genres from './Genres.jsx'
 import Summary from './Summary.jsx'
 import { MoviegoerType, Opening } from './titles.jsx'
 import Weekday from './Weekday.jsx'
+import YearReviews from './YearReviews.jsx'
 
 /** The design for each card id in cards.js. */
 export const DESIGNS = {
@@ -17,6 +18,7 @@ export const DESIGNS = {
   'top-films': TopFilms,
   genres: Genres,
   rewatches: Rewatches,
+  'year-reviews': YearReviews,
   decade: Decade,
   oldest: Oldest,
   'first-last': FirstLast,

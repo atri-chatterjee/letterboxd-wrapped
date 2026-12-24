@@ -1,8 +1,8 @@
-# Boxd Wrapped
+# Letterboxd Wrapped
 
 Your year in film as a tap-through story, without paying for Letterboxd Pro. Upload your Letterboxd export to see your busiest month, longest streak, top-rated films, favorite decade and more.
 
-Your export is read in your browser and never uploaded. If you turn on posters, the titles and years of all films in each year you open are sent to TMDB. Nothing else from your diary is.
+Your export is read in your browser and never uploaded. If you turn on posters, the titles and years of all films in each year you open are sent to TMDB, through the app's server. Nothing else from your diary is.
 
 ## Run it
 
@@ -26,7 +26,7 @@ No `make`? Run `npm install`, then `npm run dev`.
 
 Only films logged with a date count.
 
-Your diary is remembered in this browser only, so you don't have to import it again. So is what TMDB says about its films, for 30 days each, if you use a key. To remove both, choose **Use a different file** at the end of the movie.
+Your diary is remembered in this browser only, so you don't have to import it again. So is the persona each year was given, so that your years don't share one. So is what TMDB says about its films, for 30 days each, if you use a key. To remove it all, choose **Use a different file** at the end of the movie.
 
 ## Movie posters (optional)
 
@@ -42,7 +42,13 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 
 **TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if no TMDB movie has its title and year, but a TV show has the same title and started within a year of it. If a movie with that title is just as close, or the lookup fails, the entry stays in. Your saved diary isn't changed. The lookup has until the end of the opening slide; a show found later stays in until you start the story again.
 
-**Where it works:** the key stays in the local server that `make start` runs, never in the browser. A static build (`npm run build`) has no server, so it has no posters and no genre card, and TV shows count as films.
+**Where it works:** with `make start`, and on Vercel (see below). The key stays on the server, never in the browser. Any other build (`npm run build`) has no server, so it has no posters and no genre card, and TV shows count as films.
+
+## Deploy to Vercel
+
+1. Import the repository at [vercel.com/new](https://vercel.com/new). Vercel detects Vite.
+2. Add `TMDB_API_KEY` under **Environment Variables**, then deploy. The build reads it too, so redeploy after adding or changing it.
+3. Anyone can call `/api/posters`, and each call uses your key. Under **Firewall**, add a rate limit for that path: 300 requests per 60 seconds per IP leaves room for a year of about 1,000 films.
 
 ## Other commands
 

@@ -12,7 +12,7 @@ import { getWeekPosters } from '../src/story/designs/Weekday.jsx'
 import { getWeek } from '../src/story/designs/week.js'
 import { withPosters } from '../src/data/posters.js'
 import { describeSummary, getSummary } from '../src/story/summary.js'
-import { COUNTDOWN, movePosition } from '../src/story/usePlayback.js'
+import { COUNTDOWN, jumpToLast, LAST, movePosition } from '../src/story/usePlayback.js'
 import { getTitleFit } from '../src/ui/Title.jsx'
 import { diary, diaryCsv } from './helpers.js'
 import { getSampleEntries } from './sampleDiary.js'
@@ -128,9 +128,41 @@ describe('parseUpload', () => {
   })
 })
 
+describe('year in reviews card', () => {
+  const films = [['2026-01-01', 'A', '2026', '5'], ['2026-01-02', 'B', '2026', '4'], ['2026-01-03', 'C', '2026', '3']]
+  const stats = (reviews, rows = films) => getStats(diary(rows), 2026, null, reviews.map(([title, text]) =>
+    ({ title, year: 2026, rating: null, watchedDate: '2026-02-01', text })))
+  const shown = (value) => getCards(value).map((card) => card.id)
+  const words = (count) => Array(count).fill('word').join(' ')
+
+  it('is skipped without reviews', () => {
+    expect(shown(stats([]))).not.toContain('year-reviews')
+  })
+  it('uses the singular for one review and does not repeat its length', () => {
+    const text = getCardText('year-reviews', stats([['B', 'Fine.']]))
+    expect(text).toMatchObject({ title: 'You wrote 1 review', total: '1 word', length: null, quote: 'Fine.' })
+  })
+  it('counts many reviews and quotes the longest', () => {
+    const value = stats([['B', words(1200)], ['C', 'Short one.']])
+    expect(shown(value)).toContain('year-reviews')
+    const text = getCardText('year-reviews', value)
+    expect(text).toMatchObject({ title: 'You wrote 2 reviews', total: '1,202 words', length: 'Your longest, 1,200 words' })
+    expect(text.film.title).toBe('B')
+    expect(text.quote.length).toBeLessThanOrEqual(200)
+  })
+  it('leaves out the quote when the top films card already shows that review', () => {
+    const value = stats([['A', 'The best thing I saw.'], ['B', 'Good.']])
+    expect(getCardText('top-films', value).quote).toBe('The best thing I saw.')
+    expect(getCardText('year-reviews', value)).toMatchObject({ quote: null, film: { title: 'A' } })
+    // With too few releases there is no number 1 card, so the quote stays.
+    const few = stats([['A', 'The best thing I saw.']], films.slice(0, 2))
+    expect(getCardText('year-reviews', few).quote).toBe('The best thing I saw.')
+  })
+})
+
 describe('card designs', () => {
   it('has a design for every card', () => {
-    const cards = getCards({ ...getStats(getSampleEntries(), 2025), genreFilms: Array(3) })
+    const cards = getCards({ ...getStats(getSampleEntries(), 2025), genreFilms: Array(3), reviews: { count: 1, ofTopFilm: {} } })
     expect(cards.map(({ id }) => id).filter((id) => !DESIGNS[id])).toEqual([])
     expect(cards).toHaveLength(Object.keys(DESIGNS).length)
   })
@@ -253,6 +285,7 @@ describe('card designs', () => {
   it('says ten films only when there are ten', () => {
     const rows = (count) => Array.from({ length: count }, (_, i) => [`2026-01-${10 + i}`, `F${i}`, '2026', '4'])
     const text = (count) => getCardText('top-films', getStats(diary(rows(count)), 2026))
+    expect(text(12).list.every((item) => item.value === undefined)).toBe(true) // no star ratings
     expect(text(12).list).toHaveLength(10)
     expect(text(12).subtitle).toContain('10')
     expect(text(9).list).toHaveLength(9)
@@ -318,5 +351,19 @@ describe('movePosition', () => {
   it('stops at the last card', () => {
     expect(movePosition(at(1), 1, 3).index).toBe(2)
     expect(movePosition(at(2), 1, 3)).toEqual(at(2))
+  })
+})
+
+describe('closing the story', () => {
+  it('lands on the last card from the countdown, the opening or a middle slide', () => {
+    for (const index of [COUNTDOWN, 0, 4]) {
+      expect(jumpToLast({ index, run: 2 })).toEqual({ index: LAST, run: 3 })
+    }
+  })
+  it('steps back from the last card to the one before it, and no further forward', () => {
+    const end = jumpToLast({ index: 0, run: 0 })
+    expect(movePosition(end, -1, 10).index).toBe(8)
+    expect(movePosition(end, 1, 10)).toBe(end)
+    expect(movePosition(end, 1, 2)).toBe(end) // a countdown that ends late, still counting two cards
   })
 })

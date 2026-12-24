@@ -18,19 +18,24 @@ function usePageHidden() {
 /** Index of the countdown, which plays before the first card. */
 export const COUNTDOWN = -1
 
+/** The last card, however many there turn out to be. The count may not be known yet when it is asked for. */
+export const LAST = Infinity
+
+export const jumpToLast = (now) => ({ index: LAST, run: now.run + 1 })
+
 /** Moves one step, staying put at either end. Going back never returns to the countdown. */
 export function movePosition(now, step, cardCount, skipped = null) {
   if (now.index === COUNTDOWN && step < 0) return now
-  let next = Math.max(0, now.index + step)
+  let next = Math.max(0, Math.min(now.index, cardCount - 1) + step)
   if (next === skipped) next += step
   return next >= cardCount ? now : { index: next, run: now.run + 1 }
 }
 
 /**
  * Position and pausing for the story: tap the sides, hold to pause, arrow keys,
- * space, Escape. `run` changes on every move, so a card's timer can restart.
+ * space, Escape (calls onClose, which gets `finish`). `run` changes on every move, so a card's timer can restart.
  */
-export function usePlayback(cardCount, onExit, startIndex = 0, skipped = null) {
+export function usePlayback(cardCount, onClose, startIndex = 0, skipped = null) {
   const [{ index, run }, setPosition] = useState({ index: startIndex, run: 0 })
   const [paused, setPaused] = useState(false)
   const [held, setHeld] = useState(false)
@@ -42,6 +47,7 @@ export function usePlayback(cardCount, onExit, startIndex = 0, skipped = null) {
     [cardCount, skipped],
   )
   const restart = useCallback(() => setPosition((now) => ({ index: 0, run: now.run + 1 })), [])
+  const finish = useCallback(() => setPosition(jumpToLast), [])
   const togglePaused = useCallback(() => setPaused((now) => !now), [])
 
   useEffect(() => {
@@ -49,7 +55,7 @@ export function usePlayback(cardCount, onExit, startIndex = 0, skipped = null) {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key === 'ArrowRight') go(1)
       else if (event.key === 'ArrowLeft') go(-1)
-      else if (event.key === 'Escape') onExit()
+      else if (event.key === 'Escape') onClose(finish)
       else if (event.key === ' ' && !isControl(event.target)) {
         event.preventDefault()
         if (!event.repeat) togglePaused()
@@ -57,7 +63,7 @@ export function usePlayback(cardCount, onExit, startIndex = 0, skipped = null) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, onExit, togglePaused])
+  }, [go, onClose, finish, togglePaused])
 
   // Releases are caught on the window, so a hold always ends wherever it finishes.
   useEffect(() => {
@@ -84,5 +90,5 @@ export function usePlayback(cardCount, onExit, startIndex = 0, skipped = null) {
     setHeld(true)
   }
 
-  return { index, run, go, restart, paused, togglePaused, running: !paused && !held && !hidden, onPointerDown }
+  return { index: Math.min(index, cardCount - 1), run, go, restart, finish, paused, togglePaused, running: !paused && !held && !hidden, onPointerDown }
 }

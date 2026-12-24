@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { ExportError, parseDiary } from './parseDiary.js'
+import { parseReviews } from './reviews.js'
 
 // The export also holds deleted/diary.csv and orphaned/diary.csv, which are not
 // part of the live diary. __MACOSX appears when a ZIP is re-made on a Mac.
@@ -29,12 +30,24 @@ export async function parseExport(file) {
   if (!diaryPath) {
     throw new ExportError('no-diary', 'No diary.csv in that ZIP. Is it a Letterboxd export?')
   }
-  return requireEntries(parseDiary(await zip.file(diaryPath).async('string')))
+  const diary = requireEntries(parseDiary(await zip.file(diaryPath).async('string')))
+  return { ...diary, reviews: await readReviews(zip, paths, diaryPath) }
+}
+
+/** The reviews.csv beside the diary. Without a usable one there are no reviews, and the import goes on. */
+async function readReviews(zip, paths, diaryPath) {
+  const wanted = `${diaryPath.slice(0, -'diary.csv'.length)}reviews.csv`
+  const path = paths.find((name) => name.toLowerCase() === wanted)
+  try {
+    return path ? parseReviews(await zip.file(path).async('string')) : []
+  } catch {
+    return []
+  }
 }
 
 /** Reads an uploaded File: the export ZIP, or a diary.csv from an unzipped export. */
 export async function parseUpload(file) {
-  if (/\.csv$/i.test(file.name)) return requireEntries(parseDiary(await file.text()))
+  if (/\.csv$/i.test(file.name)) return { ...requireEntries(parseDiary(await file.text())), reviews: [] }
   return parseExport(await file.arrayBuffer())
 }
 
