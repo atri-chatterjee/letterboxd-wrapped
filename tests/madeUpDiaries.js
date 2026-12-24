@@ -1,6 +1,7 @@
 // Made-up viewers with made-up films, for measuring the moviegoer types. Nobody's real diary.
 import { parseDay } from '../src/data/dates.js'
 import { filmKey } from '../src/data/parseDiary.js'
+import { GENRE_SAMPLE } from './genreSample.js'
 
 /** Repeatable random numbers: the same seed always gives the same viewer. */
 export function createRandom(seed) {
@@ -25,11 +26,13 @@ export function createRandom(seed) {
 
 const clamp = (low, high, value) => Math.min(high, Math.max(low, value))
 
-const GENRES = {
+// How much of a diary each genre usually makes up.
+const GENRE_RATES = {
   Drama: 0.42, Comedy: 0.3, Thriller: 0.24, Action: 0.2, Horror: 0.15, Romance: 0.14, Crime: 0.14, Adventure: 0.14,
   'Science Fiction': 0.12, Mystery: 0.09, Fantasy: 0.1, Family: 0.08, Animation: 0.07, History: 0.05, Music: 0.03,
   War: 0.03, Documentary: 0.03, Western: 0.015, 'TV Movie': 0.01,
 }
+const GENRES = Object.keys(GENRE_RATES)
 const LANGUAGES = {
   en: 0.8, fr: 0.045, ja: 0.045, ko: 0.02, es: 0.02, it: 0.018, de: 0.012, zh: 0.008, cn: 0.006, sv: 0.006, da: 0.005,
   no: 0.004, hi: 0.007, ta: 0.002, pt: 0.004, fa: 0.003, ru: 0.004, pl: 0.002,
@@ -68,20 +71,46 @@ function makeTitle(random, taken) {
   }
 }
 
+/**
+ * Which genres come together, by decade, as in real films. The sample is of the most voted on
+ * films, mostly blockbusters, so each genre is made more or less common until it matches GENRE_RATES.
+ */
+function mixGenres() {
+  const boost = Object.fromEntries(GENRES.map((genre) => [genre, 1]))
+  const mixed = () => Object.fromEntries(Object.keys(DECADES).map((decade) => {
+    const list = GENRE_SAMPLE[decade].map(([combination, count]) => {
+      const genres = combination.split('|')
+      return [genres, genres.reduce((weight, genre) => weight * boost[genre], count)]
+    })
+    const total = list.reduce((sum, [, weight]) => sum + weight, 0)
+    return [decade, list.map(([genres, weight]) => [genres, weight / total])]
+  }))
+  const decadeTotal = Object.values(DECADES).reduce((sum, share) => sum + share, 0)
+  for (let round = 0; round < 60; round += 1) {
+    const shares = Object.fromEntries(GENRES.map((genre) => [genre, 0]))
+    for (const [decade, list] of Object.entries(mixed())) {
+      for (const [genres, weight] of list) for (const genre of genres) shares[genre] += (weight * DECADES[decade]) / decadeTotal
+    }
+    for (const genre of GENRES) if (shares[genre]) boost[genre] *= (GENRE_RATES[genre] / shares[genre]) ** 0.7
+  }
+  return mixed()
+}
+
 /** The films everyone picks from. `year` is the one the diaries are for. */
 export function makeFilms(year, count = 5000) {
   const random = createRandom(7)
+  const combinations = mixGenres()
   const taken = new Set()
   const [decades, decadeWeights] = [Object.keys(DECADES).map(Number), Object.values(DECADES)]
   return Array.from({ length: count }, () => {
     const decade = decades[random.weighted(decadeWeights)]
     // Recent films are watched far more than those of a few years ago.
     const released = decade === 2020 ? year - random.weighted([0.5, 0.24, 0.1, 0.07, 0.05, 0.04]) : decade + random.int(0, 9)
-    const genres = Object.keys(GENRES).filter((genre) => random.chance(GENRES[genre]))
+    const genres = combinations[decade][random.weighted(combinations[decade].map(([, weight]) => weight))][0]
     const votes = Math.round(clamp(3, 38000, Math.exp(random.normal(7.4, 1.7))))
     return {
       title: makeTitle(random, taken), released,
-      genres: genres.length ? genres.slice(0, 4) : ['Drama'],
+      genres,
       language: Object.keys(LANGUAGES)[random.weighted(Object.values(LANGUAGES))],
       votes,
       average: Math.round(clamp(3, 8.7, random.normal(6.55 + (Math.log(votes) - 7.4) * 0.14, 0.75)) * 10) / 10,
@@ -136,7 +165,7 @@ export function makeViewer(seed, films, year, habit = {}) {
 
   // What
   const [genreSd, decadeSd] = [strength(0.45), strength(0.55)]
-  const genreLean = Object.fromEntries(Object.keys(GENRES).map((genre) => [genre, Math.exp(random.normal(0, genreSd))]))
+  const genreLean = Object.fromEntries(GENRES.map((genre) => [genre, Math.exp(random.normal(0, genreSd))]))
   const decadeLean = Object.fromEntries(Object.keys(DECADES).map((decade) => [decade, Math.exp(random.normal(0, decadeSd))]))
   const languageLean = Object.fromEntries(Object.keys(LANGUAGES).map((code) => [code, code === 'en' ? 1 : Math.exp(random.normal(-0.9, 1.1))]))
   const [thisYear, lastYear] = [Math.exp(random.normal(0.1, 0.8)), Math.exp(random.normal(0, 0.6))]

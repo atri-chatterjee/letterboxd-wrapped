@@ -25,7 +25,6 @@ export function getFacts({ year, credits, rewatches }, details) {
       key, title, released, rating, month, day, weekday, dayNumber,
       genres: found?.genres ?? [],
       language: found?.language ?? null,
-      votes: found?.votes ?? null,
       crowd: found?.votes >= 50 ? found.average / 2 : null, // in stars; a few votes say little
     }
   })

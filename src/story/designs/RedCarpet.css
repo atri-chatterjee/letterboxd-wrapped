@@ -1,0 +1,45 @@
+/* Behind the words. --floor is where the star stands, measured from the bottom of the stage. */
+.stage { position: relative; z-index: -1; align-self: stretch; justify-self: stretch; min-height: 0; perspective: 60rem; --floor: 6%; }
+.stage[data-bust='true'] { --floor: 14%; }
+
+/* The carpet runs from just behind the star's feet to the bottom of the screen. */
+.stage::before { content: ''; position: absolute; top: calc(100% - var(--floor) - 5cqh); left: 50%; translate: -50%; width: min(100vw, 120cqh); height: 100cqh; background: linear-gradient(#6e1212, var(--velvet) 30%, #7f1313); clip-path: polygon(34% 0, 66% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); }
+
+.star { position: absolute; left: 14%; bottom: var(--floor); width: 72%; height: calc(100% - var(--floor)); object-fit: contain; object-position: bottom; filter: drop-shadow(2px 0 var(--light)) drop-shadow(-2px 0 var(--light)) drop-shadow(0 2px var(--light)) drop-shadow(0 -2px var(--light)); animation: turn calc(var(--seconds) * 0.9) cubic-bezier(0.35, 0, 0.35, 1) both; }
+@keyframes turn { from { transform: rotateY(0deg); } to { transform: rotateY(720deg); } }
+
+/* A soft shadow under the feet; a bust stands on a low podium. */
+.footing { position: absolute; left: 50%; translate: -50%; bottom: calc(var(--floor) - 2cqh); width: min(45%, 30cqh); height: 4cqh; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent); }
+.stage[data-bust='true'] .footing { bottom: 0; width: min(60%, 36cqh); height: calc(var(--floor) + 2cqh); border-radius: 0; background: linear-gradient(var(--light) 0 12%, var(--seat) 12%); }
+
+/* A warm spotlight, so dark hair and clothes stand out from the night. */
+.glow { position: absolute; left: 50%; translate: -50%; top: -5%; bottom: 0; width: min(100%, 68cqh); background: radial-gradient(closest-side, rgb(255 232 196 / 0.3), rgb(255 232 196 / 0.14) 55%, transparent); }
+
+/* The press behind a rope: two a side, partly out of frame, where there's little room. */
+.press { position: absolute; bottom: 0; width: min(22%, 26cqh); height: min(78%, 40cqh); }
+.press-left { left: calc(-1 * var(--gutter)); }
+.press-right { right: calc(-1 * var(--gutter)); transform: scaleX(-1); }
+.photographer { position: absolute; bottom: 0; left: calc(var(--at) * 100%); height: calc(var(--tall) * 100%); aspect-ratio: 1 / 2; z-index: calc(10 - var(--tall) * 5); }
+.photographer:nth-child(n + 3) { display: none; }
+.photographer svg { width: 100%; height: 100%; fill: #4a3e34; stroke: #191411; stroke-width: 3; }
+.photographer .camera { fill: #63544a; }
+.photographer .lens { fill: #0c0a09; stroke: #8a7a6c; }
+.rope { position: absolute; z-index: 10; left: 0; right: -8%; bottom: 20%; height: 14%; border-bottom: 4px solid #a4202a; border-radius: 0 0 50% 50%; }
+.rope::before, .rope::after { content: ''; position: absolute; right: 0; top: -15%; width: 5px; height: 250%; background: #b99a55; border-radius: 3px 3px 0 0; }
+.rope::before { right: auto; left: 45%; }
+
+/* Wide screens: a crowd right beside the carpet. */
+@media (min-aspect-ratio: 1/1) and (min-height: 30.01rem) {
+  .press { width: 31%; height: 82%; }
+  .press-left { left: 3%; }
+  .press-right { right: 3%; }
+  .photographer:nth-child(n + 3) { display: block; }
+}
+
+/* Small soft bursts at the lenses. */
+.flash { position: absolute; left: 80%; top: 21.5%; width: clamp(2rem, 7cqh, 3.5rem); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(255 244 214 / 0.55) 35%, transparent); opacity: 0; animation: flash 5.8s linear infinite; }
+@keyframes flash { 0% { opacity: 0; } 1% { opacity: 1; } 4.5%, 100% { opacity: 0; } }
+
+[data-running='false'] .star { animation-play-state: paused; }
+[data-running='false'] .flash { animation-play-state: paused; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .star { animation: none; } .flash { display: none; } }

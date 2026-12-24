@@ -1,6 +1,9 @@
+import { filmKey } from '../data/parseDiary.js'
+import { hasTopReview } from './cards.js'
 import {
   averageText, dayName, joinAnd, monthName, plural, starsText, weekdayName,
 } from './format.js'
+import { excerpt } from '../data/reviews.js'
 
 const TEXT = {
   opening: (s) => ({ title: String(s.year), subtitle: 'Your year in film.' }),
@@ -49,11 +52,28 @@ const TEXT = {
   'top-films': (s) => ({
     list: s.topReleases.map((film) => ({
       label: film.title,
-      value: starsText(film.rating),
       film,
     })),
+    quote: hasTopReview(s) ? excerpt(s.reviews.ofTopFilm.text, 120) : null, // shown under number 1
     subtitle: s.topReleases.length === 10 ? `Your top 10 films of ${s.year}.` : `Your top films of ${s.year}.`,
   }),
+
+  'year-reviews': (s) => {
+    const { count, words, longest } = s.reviews
+    const amount = (n, one) => `${n.toLocaleString('en-US')} ${n === 1 ? one : `${one}s`}`
+    // The top films card may have quoted this very review already.
+    const { ofTopFilm } = s.reviews
+    const quoted = hasTopReview(s) && filmKey(ofTopFilm.title, ofTopFilm.year) === filmKey(longest.title, longest.year) &&
+      ofTopFilm.text === longest.text
+    return {
+      title: `You wrote ${amount(count, 'review')}`,
+      total: amount(words, 'word'),
+      film: { title: longest.title, year: longest.year },
+      // With one review the total already says how long it is.
+      length: count > 1 ? `Your longest, ${amount(longest.words, 'word')}` : null,
+      quote: quoted ? null : excerpt(longest.text),
+    }
+  },
 
   genres: () => ({ subtitle: 'Your top films, one per genre.' }),
 

@@ -4,6 +4,9 @@ const creditsSeconds = (s) => Math.max(4, Math.min(45, Math.round(7 + s.credits.
 /** Genres come from the lookup, so without one there are none. */
 export const hasGenres = (stats) => (stats.genreFilms?.length ?? 0) >= 3
 
+/** Whether the top films card quotes a review under its number 1 film. */
+export const hasTopReview = (stats) => stats.topReleases.length >= 3 && Boolean(stats.reviews?.ofTopFilm)
+
 // Which cards a year gets, in order. A card is skipped when `when` is false.
 const CARDS = [
   { id: 'opening', seconds: 4, when: () => true },
@@ -15,6 +18,7 @@ const CARDS = [
   { id: 'top-films', seconds: 5, when: (s) => s.topReleases.length >= 3 },
   { id: 'genres', seconds: 5, when: (s) => hasGenres(s) || (s.genresPending && s.rankedFilms.length >= 3) },
   { id: 'rewatches', seconds: 5, when: (s) => s.rewatches.count >= 1 },
+  { id: 'year-reviews', seconds: 5, when: (s) => s.reviews?.count > 0 },
   { id: 'decade', seconds: 4, when: (s) => (s.favoriteDecade?.count ?? 0) >= 2 },
   { id: 'oldest', seconds: 4, when: (s) => s.uniqueFilms >= 2 && s.oldestFilm !== null },
   { id: 'first-last', seconds: 5, when: (s) => s.totalEntries >= 2 },

@@ -1,4 +1,5 @@
 import { getMoviegoerType } from './moviegoerType.js'
+import { getReviewStats, reviewOfTop } from '../data/reviews.js'
 
 export const TOP_FILM_COUNT = 10
 const OLDER_FILM_AGE = 20
@@ -148,7 +149,7 @@ const pickFilm = (entry) =>
  * Pass every entry, not just that year's: spotting rewatches needs the history.
  * `details`, looked up by filmKey, lets the moviegoer type use genres and the like.
  */
-export function getStats(entries, year, details = null) {
+export function getStats(entries, year, details = null, reviews = []) {
   const history = entries.filter((entry) => entry.watched.year <= year)
   const inYear = history.filter((entry) => entry.watched.year === year)
 
@@ -181,7 +182,6 @@ export function getStats(entries, year, details = null) {
     longestStreak: getLongestStreak(inYear),
     ratings: getRatings(inYear),
     rankedFilms: ranked,
-    topFilms: ranked.slice(0, TOP_FILM_COUNT),
     topReleases: ranked.filter((film) => film.year === year).slice(0, TOP_FILM_COUNT),
     rewatches: {
       count: rewatches.length,
@@ -200,5 +200,10 @@ export function getStats(entries, year, details = null) {
     lastFilm: pickFilm(inYear.at(-1)) ?? null,
     credits: inYear.map((entry) => ({ id: entry.id, ...pickFilm(entry) })),
   }
-  return { ...stats, moviegoerType: getMoviegoerType(stats, details) }
+  const reviewStats = getReviewStats(reviews, year, details)
+  return {
+    ...stats,
+    reviews: { ...reviewStats, ofTopFilm: reviewOfTop(reviewStats.byFilm, stats.topReleases) },
+    moviegoerType: getMoviegoerType(stats, details),
+  }
 }

@@ -13,11 +13,11 @@ function getButtons(node) {
 const labels = (buttons) => buttons.map(({ children }) => String(children))
 
 describe('the start page', () => {
-  it('shows only the year and the start button', () => {
-    const html = renderToStaticMarkup(createElement(YearScreen, { year: 2026, onStart: () => {} }))
+  it('shows only the name and the start button', () => {
+    const html = renderToStaticMarkup(createElement(YearScreen, { onStart: () => {} }))
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(html).not.toContain('<input')
-    expect(html.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).join(' ')).toBe('2026 Start the movie')
+    expect(html.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).join(' ')).toBe('Wrapped Start the movie')
   })
 })
 

@@ -71,7 +71,7 @@ describe('ratings', () => {
       ['2026-01-04', 'Four', '2020', '4'],
       ['2026-01-05', 'Unrated'],
     ])
-    expect(s.topFilms.map((f) => f.title)).toEqual(['Rewatched five', 'New five', 'Old five', 'Four'])
+    expect(s.rankedFilms.map((f) => f.title)).toEqual(['Rewatched five', 'New five', 'Old five', 'Four'])
   })
   it('ranks films released that year on their own', () => {
     const s = stats([
@@ -82,15 +82,15 @@ describe('ratings', () => {
       ['2025-12-31', 'Festival', '2026', '5'],
     ])
     expect(s.topReleases.map((f) => f.title)).toEqual(['Best', 'Good'])
-    expect(s.topFilms[0].title).toBe('Older')
+    expect(s.rankedFilms[0].title).toBe('Older')
     expect(stats(Array.from({ length: 12 }, (_, i) => [`2026-01-${10 + i}`, `F${i}`, '2026', '4'])).topReleases).toHaveLength(10)
   })
-  it('lists a film once at its best rating, and stops at ten', () => {
+  it('lists a film once, at its best rating', () => {
     const rows = [...'ABCDEFGHIJKL'].map((t, i) => [`2026-01-${i + 10}`, t, '2020', '3'])
     const s = stats([...rows, ['2026-02-01', 'A', '2020', '4.5']])
-    expect(s.topFilms).toHaveLength(10)
-    expect(s.topFilms[0]).toMatchObject({ title: 'A', rating: 4.5 })
-    expect(s.topFilms.filter((f) => f.title === 'A')).toHaveLength(1)
+    expect(s.rankedFilms).toHaveLength(12)
+    expect(s.rankedFilms[0]).toMatchObject({ title: 'A', rating: 4.5 })
+    expect(s.rankedFilms.filter((f) => f.title === 'A')).toHaveLength(1)
   })
 })
 
@@ -142,7 +142,7 @@ describe('release years', () => {
 describe('empty year', () => {
   it('returns empty values instead of failing', () => {
     expect(stats([['2025-01-01', 'A']])).toMatchObject({
-      totalEntries: 0, busiestMonth: null, favoriteWeekday: null, topFilms: [], favoriteDecade: null,
+      totalEntries: 0, busiestMonth: null, favoriteWeekday: null, rankedFilms: [], favoriteDecade: null,
       oldestFilm: null, firstFilm: null, lastFilm: null, moviegoerType: null,
       longestStreak: { length: 0 }, ratings: { average: null },
     })

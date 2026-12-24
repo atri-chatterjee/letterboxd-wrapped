@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { Readable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
-import { createPostersHandler, postersPlugin } from '../server/postersPlugin.js'
+import { createPostersEndpoint, createPostersHandler, postersPlugin } from '../server/postersPlugin.js'
 import { createFilmFinder } from '../server/tmdb.js'
 import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from '../src/data/posters.js'
 import { getStats } from '../src/stats/getStats.js'
@@ -230,13 +230,46 @@ describe('createPostersHandler', () => {
   })
 })
 
+describe('createPostersEndpoint', () => {
+  const ask = (init, findFilm = async ({ title }) => poster(title)) =>
+    createPostersEndpoint({ findFilm, warn: vi.fn() })(new Request('https://example.com/api/posters', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, ...init,
+    }))
+
+  it('answers a web request the way the dev server does', async () => {
+    const response = await ask({ body: '[{"title":"A","year":2020},{"title":"B","year":null}]' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([poster('A'), poster('B')])
+  })
+
+  it('turns away anything else', async () => {
+    expect((await ask({ method: 'GET' })).status).toBe(405)
+    expect((await ask({ body: '[]', headers: { 'Content-Type': 'text/plain' } })).status).toBe(415)
+    expect((await ask({})).status).toBe(400)
+    expect((await ask({ body: 'not json' })).status).toBe(400)
+    expect((await ask({ body: `["${'x'.repeat(30_000)}"]` })).status).toBe(400)
+  })
+
+  it('drops its lookups when the page has gone', async () => {
+    const page = new AbortController()
+    const findFilm = (_, signal) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason))
+      page.abort()
+    })
+    const response = await ask({ body: '[{"title":"A","year":2020}]', signal: page.signal }, findFilm)
+    expect(response.status).toBe(499)
+  })
+})
+
 describe('postersPlugin', () => {
-  const flag = (apiKey, command) => postersPlugin({ apiKey }).config({}, { command }).define['import.meta.env.HAS_POSTERS']
+  const flag = (apiKey, command, hosted) => postersPlugin({ apiKey, hosted }).config({}, { command }).define['import.meta.env.HAS_POSTERS']
 
   it('tells the app only whether posters are available', () => {
     expect(flag(KEY, 'serve')).toBe('true')
     expect(flag('', 'serve')).toBe('false')
     expect(flag(KEY, 'build')).toBe('false')
+    expect(flag(KEY, 'build', true)).toBe('true')
+    expect(flag('', 'build', true)).toBe('false')
   })
 })
 
@@ -274,7 +307,7 @@ describe('posters in stats', () => {
     const stats = getStats(getSampleEntries(), 2025)
     const before = structuredClone(stats)
     const shown = withPosters(stats, { 'moonstruck|1987': poster('moon.jpg') })
-    expect(shown.topFilms.find((film) => film.title === 'Moonstruck').poster).toBe('moon.jpg')
+    expect(shown.topReleases.concat(shown.rewatches.films).find((film) => film.title === 'Moonstruck').poster).toBe('moon.jpg')
     expect(shown.rewatches.mostRewatched).toMatchObject({ title: 'Moonstruck', poster: 'moon.jpg' })
     expect(shown.firstFilm.poster).toBeNull()
     expect(stats).toEqual(before)
@@ -336,7 +369,7 @@ describe('posters in stats', () => {
   })
 
   it('copes with a year that has no films to name', () => {
-    expect(withPosters(getStats([], 2026), {})).toMatchObject({ topFilms: [], oldestFilm: null, firstFilm: null })
+    expect(withPosters(getStats([], 2026), {})).toMatchObject({ topReleases: [], oldestFilm: null, firstFilm: null })
   })
 })
 

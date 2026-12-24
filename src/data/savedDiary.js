@@ -19,13 +19,28 @@ function toEntry([title, year, rating, markedRewatch, watchedDate], id) {
   return { id, filmKey: filmKey(title, year), title, year, uri: null, rating, markedRewatch, watchedDate, watched }
 }
 
-/** Remembers the diary in this browser. If storage is full or blocked, nothing is saved. */
-export function saveDiary(entries) {
+function toReview([title, year, rating, watchedDate, text]) {
+  const valid = typeof title === 'string' && typeof text === 'string' && text !== '' && parseDay(watchedDate) !== null
+  if (!valid) throw new Error('Damaged review')
+  return { title, year, rating, watchedDate, text }
+}
+
+/**
+ * Remembers the diary in this browser, with its reviews if they fit too.
+ * If storage is full or blocked, nothing is saved.
+ */
+export function saveDiary(entries, reviews = []) {
   try {
     const rows = entries.map((entry) => [
       entry.title, entry.year, entry.rating, entry.markedRewatch, entry.watchedDate,
     ])
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, rows }))
+    const save = (extra) => localStorage.setItem(KEY, JSON.stringify({ version: VERSION, rows, ...extra }))
+    if (!reviews.length) return save()
+    try {
+      save({ reviews: reviews.map((review) => [review.title, review.year, review.rating, review.watchedDate, review.text]) })
+    } catch {
+      save()
+    }
   } catch {
     clearDiary() // so an older diary can't come back in its place
   }
@@ -42,6 +57,15 @@ export function loadDiary() {
   } catch {
     clearDiary()
     return null
+  }
+}
+
+/** The remembered reviews. A diary saved without any, or with damaged ones, has none. */
+export function loadReviews() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)).reviews.map(toReview)
+  } catch {
+    return []
   }
 }
 

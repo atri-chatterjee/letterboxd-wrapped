@@ -21,8 +21,8 @@ export default function UploadScreen({ onEntries }) {
     setError(null)
     setStatus('reading')
     try {
-      const { entries } = await parseUpload(file)
-      onEntries(entries)
+      const { entries, reviews } = await parseUpload(file)
+      onEntries(entries, reviews)
     } catch (problem) {
       setError(ERRORS[problem.code] ?? OTHER_ERROR)
       setStatus('idle')
@@ -72,9 +72,9 @@ export default function UploadScreen({ onEntries }) {
       <main className="picture lobby" data-dragging={status === 'dragging'}>
         <div className="lobby-body">
           <h1 className="lobby-title">
-            <a href="https://letterboxd.com" target="_blank" rel="noreferrer" draggable={false}>
+            <span>
               <img src={letterboxdLogo} alt="Letterboxd" width="500" height="110" draggable={false} />
-            </a>{' '}
+            </span>{' '}
             <span className="focus-in">Wrapped</span>
           </h1>
           <div className="lobby-side">
