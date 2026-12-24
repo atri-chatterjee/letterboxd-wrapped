@@ -204,8 +204,12 @@ describe('createFilmFinder', () => {
     await ask({ perSecond: Infinity, maxOpen: 4 }, 12)
     expect(most).toBe(4)
     started.length = 0
-    await ask({ perSecond: 100 }, 20)
-    expect(started.at(-1) - started[0]).toBeGreaterThanOrEqual(150) // 20 at 10 ms apart, less the first few
+    vi.useFakeTimers() // so that a busy computer can't change the times
+    const all = ask({ perSecond: 100 }, 20)
+    await vi.advanceTimersByTimeAsync(1000)
+    await all
+    vi.useRealTimers()
+    expect(started.at(-1) - started[0]).toBe(160) // the first 4 at once, then 16 more, 10 ms apart
   })
 
   it('gives each page a turn, so a short list is not stuck behind a long one', async () => {

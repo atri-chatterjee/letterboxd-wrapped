@@ -18,10 +18,11 @@ test('"Use a different file" goes back to importing, and stays there', async ({ 
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   await button(page, 'Close').click()
   await button(page, 'Use a different file').click()
-  await expect(button(page, 'Import')).toBeVisible()
+  const first = page.getByRole('link', { name: 'Get my data', exact: true })
+  await expect(first).toBeVisible()
   await expect(story(page)).toHaveCount(0)
   await page.reload()
-  await expect(button(page, 'Import')).toBeVisible()
+  await expect(first).toBeVisible()
 })
 
 const zipped = async (name, text) => new JSZip().file(name, text).generateAsync({ type: 'nodebuffer' })

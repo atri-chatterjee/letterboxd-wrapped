@@ -11,7 +11,8 @@ const CARD_FILMS = {
   'year-reviews': (stats) => [stats.reviews.shortest, stats.reviews.longest],
   oldest: (stats) => [stats.oldestFilm],
   'first-last': (stats) => [stats.firstFilm, stats.lastFilm],
-  summary: (stats) => stats.rankedFilms.slice(0, TOP_FILM_COUNT), // from any release year
+  // A year with no releases shows its best films of any year there.
+  summary: (stats) => (stats.topReleases.length ? stats.topReleases : stats.rankedFilms.slice(0, TOP_FILM_COUNT)),
 }
 
 const BATCH = 5 // small, because a batch is only answered when its slowest film is

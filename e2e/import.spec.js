@@ -1,0 +1,73 @@
+import { button, expect, test } from './helpers.js'
+
+const EXPORT = 'https://letterboxd.com/data/export/'
+const link = (page, name) => page.getByRole('link', { name, exact: true })
+const box = async (locator) => locator.boundingBox()
+
+// Stands in for Letterboxd, which the tests never reach.
+test.beforeEach(async ({ page, context }) => {
+  await context.route('https://letterboxd.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'pretend export' }))
+  await page.goto('/')
+})
+
+async function opensExport(page, context, control) {
+  const opened = context.waitForEvent('page')
+  await control.click()
+  const tab = await opened
+  await expect(tab).toHaveURL(EXPORT)
+  expect(await tab.evaluate(() => window.opener)).toBeNull()
+  await tab.close()
+  await expect(page).toHaveURL('/')
+}
+
+test('"Get my data" opens the export, and "Import" takes its place', async ({ page, context }) => {
+  await expect(button(page, 'Import')).toHaveCount(0)
+  const before = await box(link(page, 'Get my data'))
+  await opensExport(page, context, link(page, 'Get my data'))
+  await expect(button(page, 'Import')).toBeFocused()
+  expect(await box(button(page, 'Import'))).toEqual(before)
+  await page.reload()
+  await expect(button(page, 'Import')).toBeVisible()
+  await opensExport(page, context, link(page, 'Get my data again'))
+})
+
+test('"I already have my data" goes to "Import" by keyboard', async ({ page }) => {
+  await button(page, 'I already have my data').focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Import')).toBeFocused()
+})
+
+test('a wrong file dropped on the first step leaves "Import" with the reason', async ({ page }) => {
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['Item,Count\nEggs,6\n'], 'shopping.csv', { type: 'text/csv' }))
+    for (const type of ['dragenter', 'dragover', 'drop']) window.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+  })
+  await expect(page.getByRole('status')).toHaveText(/isn't a Letterboxd diary/)
+  await expect(button(page, 'Import')).toBeEnabled()
+})
+
+const drag = (page, type) => page.evaluate((type) => {
+  const data = new DataTransfer()
+  data.items.add(new File(['x'], 'made-up.zip'))
+  window.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+}, type)
+
+test('a computer shows where to drop, on both steps; a phone does not', async ({ page, isMobile }) => {
+  const hint = page.locator('.drop-hint')
+  await expect(hint).toBeHidden()
+  await drag(page, 'dragenter')
+  if (isMobile) return expect(hint).toBeHidden()
+  await expect(hint).toHaveText('Let go to open your export.')
+  await expect(hint).toBeVisible()
+  await drag(page, 'dragleave')
+  await expect(hint).toBeHidden()
+
+  const before = await box(link(page, 'Get my data'))
+  await button(page, 'I already have my data').click()
+  await expect(hint).toHaveText('or drop your ZIP here')
+  await expect(hint).toBeVisible()
+  expect(await box(button(page, 'Import'))).toEqual(before)
+  await drag(page, 'dragenter')
+  await expect(hint).toHaveText('Let go to open your export.')
+})

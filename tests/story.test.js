@@ -315,22 +315,30 @@ describe('getSummary', () => {
     const summary = getSummary(getStats(getSampleEntries(), 2025))
     expect(summary.films).toHaveLength(5)
     expect(summary.facts.map((fact) => fact.value)).toEqual(['42', '3.98', 'Saturday', 'October'])
-    expect(describeSummary(summary)).toContain('Top films I watched in 2025: ')
+    expect(describeSummary(summary)).toContain('Top films released in 2025: ')
   })
-  it('names the best films watched in the year, whenever they were released', () => {
+  it('names only films released in the year, however few, over better rated older ones', () => {
     const rows = [['2026-01-01', 'Old', '1999', '5'], ['2026-01-02', 'New', '2026', '3'], ['2026-01-03', 'Newer', '2026', '4']]
     const stats = getStats(diary(rows), 2026)
-    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Old', 'Newer', 'New'])
-    expect(stats.topReleases.map((film) => film.title)).toEqual(['Newer', 'New']) // the Top 10 card stays as it was
+    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Newer', 'New'])
+    expect(describeSummary(getSummary(stats))).toContain('Top films released in 2026: Newer, New.')
     const shown = withPosters(stats, { 'new|2026': { poster: 'new.jpg', genres: [] }, 'newer|2026': { poster: 'newer.jpg', genres: [] }, 'old|1999': { poster: 'old.jpg', genres: [] } })
-    expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['old.jpg', 'newer.jpg', 'new.jpg'])
+    expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['newer.jpg', 'new.jpg'])
   })
-  it('takes the next film when one has no poster', () => {
+  it('matches the first of the top 10, with a film TMDB dates to the year', () => {
+    const rows = [['2026-01-01', 'Late One', '2025', '4.5'], ...['A', 'B', 'C', 'D', 'E'].map((title, i) => [`2026-02-0${i + 1}`, title, '2026', String(5 - i * 0.5)])]
+    const details = { 'late one|2025': { poster: 'late.jpg', genres: [], released: 2026 } }
+    const stats = withPosters(getStats(diary(rows), 2026, details), details)
+    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['A', 'B', 'Late One', 'C', 'D'])
+    expect(getSummary(stats).films).toEqual(stats.topReleases.slice(0, 5))
+  })
+  it('shows the best films of any year when none was released in it, posters first', () => {
     const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((title, i) => [`2026-01-0${i + 1}`, title, '1999', String(5 - i * 0.5)])
     const stats = getStats(diary(rows), 2026)
     const summary = getSummary(stats)
     expect(summary.films.map((film) => film.title)).toEqual(['A', 'B', 'C', 'D', 'E'])
     expect(describeSummary(summary)).toContain('Top films I watched in 2026: A, ')
+    expect(describeSummary(summary)).not.toContain('released')
     const found = Object.fromEntries(rows.map(([, title]) => [`${title.toLowerCase()}|1999`, { poster: title === 'A' ? null : `${title}.jpg`, genres: [] }]))
     expect(getSummary(withPosters(stats, found)).films.map((film) => film.poster)).toEqual(['B.jpg', 'C.jpg', 'D.jpg', 'E.jpg', 'F.jpg'])
     expect(getPosterFilms(stats).slice(0, 6).map((film) => film.title)).toContain('E') // ahead of F

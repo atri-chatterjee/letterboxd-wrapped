@@ -20,9 +20,8 @@ No `make`? Run `npm install`, then `npm run dev`.
 
 ## Get your Letterboxd data
 
-1. On the Letterboxd website, open **Settings → Data**.
-2. Choose **Export your data** to download a ZIP file.
-3. Choose that ZIP in the app, or drop it on the page. If your computer unzipped it, use `diary.csv`.
+1. In the app, choose **Get my data**. It opens Letterboxd's export in a new tab. You can also open **Settings → Data** on the Letterboxd website and choose **Export your data**.
+2. Back in the app, the button now reads **Import**. Choose it (if you already had your data, choose **I already have my data** first) and pick the ZIP you downloaded, or drop it on the page (on a computer, a box around **Import** says so). If your computer unzipped it, use `diary.csv`.
 
 Only films logged with a date count.
 

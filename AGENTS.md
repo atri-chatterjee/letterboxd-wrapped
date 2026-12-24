@@ -43,11 +43,11 @@ Adding a slide takes an entry in `cards.js`, words in `cardText.js`, a component
 
 ## Product rules
 
-- Buttons are Letterboxd green `#00ac1c` with white bold text. Their names are "Import", "Start the movie", "Share" and "Play again".
+- Buttons are Letterboxd green `#00ac1c` with white bold text. Their names are "Import", "Start the movie", "Share" and "Play again". The import page shows one green button at a time: "Get my data" (opens Letterboxd's export in a new tab), then "Import" in the same place. A text link under it, "I already have my data" or "Get my data again", covers the other case. The step is kept for the tab only. On computers with a mouse, a dashed box around "Import" says a ZIP can be dropped. It turns green while a file is held over the page, on either step.
 - No blank poster tiles. A film without a poster is left out of a poster layout or replaced by the next one.
 - No TV series. A single episode listed as a film stays, with its season's poster.
 - Top 10: films released in the chosen year, by the Letterboxd or the TMDB year, without stars.
-- The last slide's five films are the best of everything watched that year, whenever released.
+- The last slide's five films are the first five of the top 10. A year with no releases shows its best films of any year.
 - The last slide has a "Select a different year" dropdown.
 - A persona doesn't repeat across a diary's years.
 
@@ -80,4 +80,5 @@ Removed on purpose. Don't bring these back in the app: the TMDB credit, the priv
 1. `npm test` and `npm run build` pass.
 2. For anything visible, play it in a browser at desktop size and 390x664 with a made-up export.
 3. Check pause, Previous and Next, and reduced motion if you touched animation or layout.
-4. Say what you didn't check. A desktop WebKit pass doesn't prove an iPhone fix.
+4. If your change makes anything in this file wrong or incomplete, update this file in the same change. This is a standing instruction from the project owner. Change only the lines your work affects, and don't loosen the Safety section unless the owner asks.
+5. Say what you didn't check. A desktop WebKit pass doesn't prove an iPhone fix.

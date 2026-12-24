@@ -88,8 +88,7 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--light); outline-offset: 4px; }
 
 /* Upload */
-.lobby { display: grid; grid-template-rows: 1fr auto 1fr; gap: 1.5rem; padding: calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-top)) var(--gutter) calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-bottom)); overflow-y: auto; transition: background-color 0.2s; }
-.lobby[data-dragging='true'] { background: #3b0f0e; }
+.lobby { display: grid; grid-template-rows: 1fr auto 1fr; gap: 1.5rem; padding: calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-top)) var(--gutter) calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-bottom)); overflow-y: auto; }
 /* Empty until there is a status or an error, so keep room for it. */
 .lobby .subtitle { grid-row: 3; min-height: 2.8em; align-self: end; }
 .lobby-body { grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: clamp(1.5rem, 4dvh, 2.5rem); }
@@ -102,7 +101,23 @@ button:disabled { cursor: default; }
    The margins make up for the empty space in the file: the lettering starts at the edge and sits on the baseline. */
 .lobby-title img { --unit: calc(0.75em / 42); width: calc(500 * var(--unit)); height: auto; margin: calc(-30 * var(--unit)) calc(-30.27 * var(--unit)) calc(-34.16 * var(--unit)) calc(-31 * var(--unit)); vertical-align: baseline; }
 .lobby-side { display: grid; gap: clamp(1.5rem, 4dvh, 2.5rem); max-width: 30rem; }
-.import { position: relative; display: flex; justify-self: center; }
+.lobby-actions { display: grid; justify-content: center; justify-items: center; gap: 0.25rem; }
+/* One size for both steps, so nothing moves when the button changes. */
+.import { position: relative; display: flex; }
+.import .button { display: grid; place-items: center; width: 11rem; height: 3.25rem; text-decoration: none; }
+/* Only where there is a mouse to drag with. An outline takes no room, so its two looks don't shift anything. */
+.drop-hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .drop-zone { display: grid; justify-items: center; gap: 0.625rem; padding: 1rem 3rem 0.75rem; outline: 1px dashed transparent; outline-offset: -1px; }
+  .drop-zone[data-box='true'] { outline-color: var(--dim); }
+  .drop-hint { display: block; visibility: hidden; font-size: 0.875rem; line-height: 1.4; color: var(--dim); }
+  .drop-zone[data-box='true'] .drop-hint { visibility: visible; }
+  .lobby[data-dragging='true'] .drop-zone { outline: 2px solid var(--green); outline-offset: -2px; background: #00ac1c26; }
+  .lobby[data-dragging='true'] .drop-hint { visibility: visible; color: var(--light); }
+  .lobby[data-dragging='true'] .subtitle { visibility: hidden; } /* the box says it */
+}
+.other-step { display: grid; place-items: center; color: var(--dim); font-size: 0.9375rem; text-decoration: none; }
+.other-step.text-button:hover { color: var(--light); }
 .help-button { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 2.75rem; height: 2.75rem; padding: 0 0 0 0.5rem; display: grid; align-items: center; justify-items: start; }
 .help-button span { width: 0.875rem; height: 0.875rem; display: grid; place-items: center; border: 1px solid var(--dim); border-radius: 50%; font: 400 0.625rem/1 var(--title-font); }
 .help-button:focus-visible { outline: none; } /* the ring goes round the circle, clear of Import */
