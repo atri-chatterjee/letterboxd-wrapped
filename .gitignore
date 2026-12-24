@@ -4,3 +4,25 @@ __pycache__/
 config.json
 my_secrets.py
 uploads/
+
+# Personal Letterboxd data: never commit
+*.zip
+letterboxd-*/
+/diary.csv
+/data/
+/export/
+
+# Old app cache
+movie_cache.json
+
+# Local dev server (make start)
+.dev-server.*
+
+# JS
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
