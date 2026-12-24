@@ -1,0 +1,204 @@
+:root {
+  --pace: 1; /* the story sets its own, from pace.js */
+  --picture: #14100e;
+  --seat: #3a2f28;
+  --light: #f1e6d2;
+  --dim: #a3957f;
+  --velvet: #9e1b1b;
+
+  --title-font: 'Young Serif', 'Times New Roman', serif;
+  --text-font: 'Libre Franklin Variable', 'Helvetica Neue', Arial, sans-serif;
+  --gutter: clamp(1.25rem, 5vw, 5rem);
+
+  color-scheme: dark;
+  background: var(--picture);
+  color: var(--light);
+  font: 400 1rem/1.5 var(--text-font);
+  -webkit-text-size-adjust: 100%;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, ol, dl, dd, fieldset { margin: 0; padding: 0; }
+body { overflow: hidden; }
+fieldset { border: 0; min-width: 0; }
+
+/* Frame: one color throughout. In the story, the rows above and below hold the controls. */
+.frame {
+  position: relative;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--top) minmax(0, 1fr) var(--bottom);
+  transition: grid-template-rows 1.1s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.frame[data-mask='open'] {
+  --top: 0rem;
+  --bottom: 0rem;
+}
+.frame[data-mask='scope'] {
+  --top: calc(5.5rem + env(safe-area-inset-top));
+  --bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+@media (min-aspect-ratio: 1/1) {
+  /* 2.39:1 widescreen, while leaving the rows tall enough for the controls. */
+  .frame[data-mask='scope'] {
+    --top: max(5rem, calc((100dvh - 100vw / 2.39) / 2));
+    --bottom: max(5rem, calc((100dvh - 100vw / 2.39) / 2));
+  }
+}
+
+.bar { min-height: 0; padding-inline: var(--gutter); }
+.picture { position: relative; min-height: 0; background: var(--picture); }
+
+/* Grain: covers the whole frame. */
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.11;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .9 0 0 0 0 .82 0 2.2 0 0 -.85'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+  animation: grain 0.9s steps(1) infinite;
+}
+
+/* Type */
+.title, .lobby-title { font-family: var(--title-font); font-weight: 400; line-height: 1.02; letter-spacing: -0.015em; text-wrap: balance; }
+.title { text-align: center; overflow-wrap: anywhere; }
+/* A character averages about 0.6em wide, so 140vw / characters fills the line. */
+.title { font-size: min(140vw / var(--narrow), 22dvh); }
+@media (min-aspect-ratio: 1/1) {
+  .title { font-size: min(140vw / var(--wide), 16dvh); }
+  .title[data-one-line='true'] { font-size: min(140vw / var(--wide), 32dvh); white-space: nowrap; }
+}
+.subtitle { text-align: center; font-size: clamp(1.125rem, 1.7vw, 1.625rem); font-weight: 500; line-height: 1.4; text-wrap: balance; }
+.subtitle span { display: inline-block; max-width: 34ch; }
+
+/* Controls */
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+.button { min-height: 3.25rem; padding: 0.75rem 1.75rem; background: var(--velvet); color: var(--light); font-weight: 600; font-size: 1.0625rem; }
+.button:hover:not(:disabled) { background: #b32222; }
+.button:disabled { opacity: 0.6; }
+.text-button { min-height: 2.75rem; padding: 0.5rem 0; color: var(--light); text-decoration: underline; text-decoration-color: var(--dim); text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+.text-button:hover:not(:disabled) { text-decoration-color: currentColor; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; }
+:focus-visible { outline: 2px solid var(--light); outline-offset: 4px; }
+
+/* Upload */
+.lobby { display: grid; grid-template-rows: 1fr auto; gap: 1.5rem; padding: calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-top)) var(--gutter) calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-bottom)); overflow-y: auto; transition: background-color 0.2s; }
+.lobby[data-dragging='true'] { background: #3b0f0e; }
+/* Empty until there is a status or an error, so keep room for it. */
+.lobby .subtitle { min-height: 2.8em; }
+.lobby-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(1.75rem, 5dvh, 3rem); }
+.lobby-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15em 0.28em; font-size: min(10.8vw, 5rem); }
+/* Letterboxd's logo is used as supplied: no recoloring, cropping or effects, and above the grain. */
+.lobby-title a { position: relative; z-index: 2; flex: none; }
+/* --unit is one unit of the logo's file, so its capitals (42 units) are as tall as the title font's.
+   The margins make up for the empty space in the file: the lettering starts at the edge and sits on the baseline. */
+.lobby-title img { --unit: calc(0.75em / 42); width: calc(500 * var(--unit)); height: auto; margin: calc(-30 * var(--unit)) calc(-30.27 * var(--unit)) calc(-34.16 * var(--unit)) calc(-31 * var(--unit)); vertical-align: baseline; }
+.lobby-side { display: grid; gap: clamp(1.5rem, 4dvh, 2.5rem); max-width: 30rem; }
+.import { position: relative; display: flex; }
+.help-button { width: 3.25rem; height: 3.25rem; padding: 0; display: grid; place-items: center; }
+.help-button span { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border: 1px solid var(--dim); border-radius: 50%; font: 400 1rem/1 var(--title-font); }
+.help-button:hover span, .help-button[aria-expanded='true'] span { border-color: currentColor; }
+.help-tip { position: absolute; z-index: 1; top: 100%; left: 0; width: 17rem; padding-top: 0.5rem; }
+.help-tip > span { display: block; padding: 0.75rem 1rem; background: var(--light); color: var(--picture); font-size: 0.9375rem; }
+.help-tip a { color: inherit; font-weight: 600; text-underline-offset: 0.2em; }
+.help-tip a:focus-visible { outline-color: var(--picture); outline-offset: 2px; }
+@media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
+  .lobby-title { flex-wrap: nowrap; font-size: min(7vw, 26dvh); white-space: nowrap; }
+  .lobby-side { max-width: none; }
+}
+
+/* Year */
+.year-screen { display: grid; padding: calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-top)) var(--gutter) calc(clamp(1.5rem, 5dvh, 4rem) + env(safe-area-inset-bottom)); overflow-y: auto; }
+.year-body { display: grid; align-content: center; justify-items: center; gap: clamp(1.5rem, 4dvh, 2.5rem); }
+
+/* Story */
+.story { display: contents; }
+.story > * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.story > .bar { position: relative; z-index: 1; } /* over the card, which fills the screen */
+.story-top { display: flex; flex-direction: column; justify-content: end; gap: 0.25rem; padding-bottom: 0.25rem; }
+.progress { display: flex; gap: 4px; transition: opacity 0.3s; }
+.progress[data-settled='false'] { opacity: 0; } /* its fill is still the timer of the opening */
+.segment { flex: 1; height: 3px; background: var(--seat); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--light); transform: scaleX(0); transform-origin: left; }
+.fill[data-full='true'] { transform: none; }
+.fill-running { background: var(--velvet); filter: brightness(1.45); animation: fill var(--seconds) linear forwards; }
+.story-controls { display: flex; justify-content: space-between; }
+.story-bottom { display: flex; align-items: center; justify-content: center; gap: 2rem; padding-bottom: env(safe-area-inset-bottom); }
+.story-bottom .step-button { flex: none; }
+.story-bottom .step-button:first-child { margin-right: auto; }
+.story-bottom .step-button:last-child { margin-left: auto; }
+.step-button:disabled { visibility: hidden; }
+
+/* A card fills the screen, behind the controls; its padding keeps words clear of them. */
+.card { position: absolute; inset: calc(-1 * var(--top)) 0 calc(-1 * var(--bottom)); display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 1.5rem; --pad: clamp(1.5rem, 5dvh, 3.5rem); padding: calc(var(--top) + var(--pad)) var(--gutter) calc(var(--bottom) + var(--pad)); overflow: hidden; }
+/* A card fades to the picture color behind it. */
+.story .picture { container-type: size; }
+.card { background: var(--picture); }
+
+/* Reveals. Only the timers and the slow zoom stop on pause: a reveal always
+   finishes, so moving to another card while paused never shows a blank one. */
+.push-in { animation: push-in max(var(--seconds), 1s) linear forwards; }
+.focus-in { animation: focus-in calc(0.9s / var(--pace)) cubic-bezier(0.2, 0.6, 0.2, 1) both; }
+.focus-in.push-in { animation: focus-in calc(0.9s / var(--pace)) cubic-bezier(0.2, 0.6, 0.2, 1) both, push-in max(var(--seconds), 1s) linear forwards; }
+.line-in { animation: focus-in calc(0.6s / var(--pace)) cubic-bezier(0.2, 0.6, 0.2, 1) calc((0.3s + var(--i) * 0.28s) / var(--pace)) both; }
+.cut-in { animation: cut-in 1ms linear calc(var(--at) / var(--pace)) both; }
+[data-running='false'] :is(.fill-running, .push-in, .countdown, .credits, .strip-days) { animation-play-state: paused; }
+[data-running='false'] .focus-in.push-in { animation-play-state: running, paused; }
+
+/* Countdown: a film leader. --sweep is one turn of the clock hand per number. */
+@property --sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(var(--dim), var(--dim)) center / 100% 1px no-repeat,
+    linear-gradient(var(--dim), var(--dim)) center / 1px 100% no-repeat,
+    conic-gradient(var(--seat) var(--sweep), #211a16 0);
+  animation: sweep 0.9s linear var(--turns);
+}
+.countdown::before, .countdown::after { content: ''; grid-area: 1 / 1; border: 3px solid var(--dim); border-radius: 50%; }
+.countdown::before { width: 76cqmin; height: 76cqmin; }
+.countdown::after { width: 66cqmin; height: 66cqmin; }
+.countdown span { grid-area: 1 / 1; font: 400 44cqmin/1 var(--title-font); font-variant-numeric: lining-nums; }
+
+.list { width: 100%; max-width: 54rem; display: grid; gap: clamp(0.75rem, 2dvh, 1.25rem); }
+.list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; }
+.list dt { font-family: var(--title-font); font-size: clamp(1.375rem, 2.9vw, 2.5rem); line-height: 1.15; text-wrap: balance; }
+.list dd { flex: none; max-width: 50%; color: var(--dim); text-align: right; font-size: clamp(1rem, 1.5vw, 1.375rem); }
+
+/* Phones on their side */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .card { --pad: 0.875rem; gap: 0.5rem; }
+  .subtitle { font-size: 1rem; }
+  .list { gap: 0.125rem; }
+  .list dt { font-size: 1.125rem; }
+  .list dd { font-size: 0.9375rem; }
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes push-in { from { transform: scale(1); } to { transform: scale(1.045); } }
+@keyframes focus-in { from { opacity: 0; filter: blur(0.12em); } to { opacity: 1; filter: blur(0); } }
+@keyframes cut-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sweep { to { --sweep: 360deg; } }
+@keyframes grain {
+  0% { background-position: 0 0; }
+  14% { background-position: 97px 41px; }
+  28% { background-position: 31px 163px; }
+  42% { background-position: 188px 109px; }
+  56% { background-position: 67px 215px; }
+  70% { background-position: 149px 22px; }
+  84% { background-position: 11px 131px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame, .lobby { transition: none; }
+  .frame::after, .push-in, .focus-in, .focus-in.push-in, .line-in, .cut-in { animation: none; }
+}

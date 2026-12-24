@@ -1,0 +1,322 @@
+import { describe, expect, it } from 'vitest'
+import { parseUpload } from '../src/data/parseExport.js'
+import { getStats, getYears } from '../src/stats/getStats.js'
+import { getCards } from '../src/story/cards.js'
+import { getCardText } from '../src/story/cardText.js'
+import { getFrames, getShown, getStripLength, getWall } from '../src/story/designs/charts.jsx'
+import { getGrid } from '../src/story/designs/Genres.jsx'
+import { getRewatchWall, getTileTitle } from '../src/story/designs/films.jsx'
+import { groupByMonth } from '../src/story/designs/Credits.jsx'
+import { DESIGNS } from '../src/story/designs/index.js'
+import { getWeekPosters } from '../src/story/designs/Weekday.jsx'
+import { getWeek } from '../src/story/designs/week.js'
+import { withPosters } from '../src/data/posters.js'
+import { describeSummary, getSummary } from '../src/story/summary.js'
+import { COUNTDOWN, movePosition } from '../src/story/usePlayback.js'
+import { getTitleFit } from '../src/ui/Title.jsx'
+import { diary, diaryCsv } from './helpers.js'
+import { getSampleEntries } from './sampleDiary.js'
+
+const ids = (rows, year = 2026) => getCards(getStats(diary(rows), year)).map((card) => card.id)
+
+describe('getCards', () => {
+  it('keeps only the basics for a single film', () => {
+    expect(ids([['2026-01-01', 'A']])).toEqual(['opening', 'total', 'credits', 'summary'])
+  })
+  it('skips ratings and top films when nothing is rated', () => {
+    const cards = ids(['A', 'B', 'C', 'D', 'E', 'F'].map((t, i) => [`2026-0${i + 1}-01`, t]))
+    expect(cards).not.toContain('ratings')
+    expect(cards).not.toContain('top-films')
+  })
+  it('skips the busiest month when more than two tie', () => {
+    expect(ids(['A', 'B', 'C', 'D', 'E'].map((t, i) => [`2026-0${i + 1}-01`, t]))).not.toContain('busiest-month')
+  })
+  it('skips release-year cards when no years are known', () => {
+    const cards = ids([['2026-01-01', 'A', ''], ['2026-01-02', 'B', '']])
+    expect(cards).not.toContain('decade')
+    expect(cards).not.toContain('oldest')
+  })
+  it('has a genre card for three genres, or while they are being looked up', () => {
+    const stats = getStats(diary(['A', 'B', 'C'].map((t, i) => [`2026-0${i + 1}-01`, t, '2020', '4'])), 2026)
+    const has = (more) => getCards({ ...stats, ...more }).some(({ id }) => id === 'genres')
+    expect(has({})).toBe(false) // no lookup
+    expect(has({ genreFilms: [], genresPending: true })).toBe(true)
+    expect(has({ genreFilms: Array(2), genresPending: false })).toBe(false)
+    expect(has({ genreFilms: Array(3), genresPending: false })).toBe(true)
+  })
+  it('fits the genres in the box, with room for words', () => {
+    for (const [width, height] of [[350, 560], [280, 380], [760, 230], [1300, 600]]) {
+      for (const count of [3, 8, 19]) {
+        const { columns, gap, poster, genre, title, lines } = getGrid(count, width, height)
+        const rows = Math.ceil(count / columns)
+        expect(poster * rows + gap * (rows - 1)).toBeLessThanOrEqual(height + 0.01)
+        expect((poster / 1.5 + gap + 88) * columns + gap * (columns - 1)).toBeLessThanOrEqual(width + 0.01)
+        expect(1.2 * (genre + title * lines)).toBeLessThanOrEqual(poster)
+      }
+    }
+  })
+  it('auto-advances every card except the last', () => {
+    const cards = getCards(getStats(getSampleEntries(), 2025))
+    expect(cards.at(-1)).toEqual({ id: 'summary', seconds: null })
+    expect(cards.slice(0, -1).every((card) => card.seconds > 0)).toBe(true)
+  })
+  it('gives every card but the credits 4 or 5 seconds', () => {
+    const cards = getCards(getStats(getSampleEntries(), 2025)).filter(({ id }) => id !== 'credits' && id !== 'summary')
+    const lasting = (seconds) => cards.filter((card) => card.seconds === seconds).map(({ id }) => id)
+    expect(lasting(4)).toEqual(['opening', 'busiest-month', 'weekday', 'streak', 'decade', 'oldest'])
+    expect(lasting(5)).toEqual(['total', 'ratings', 'top-films', 'rewatches', 'first-last', 'type'])
+  })
+})
+
+describe('getCardText', () => {
+  it('has complete words for every card, in full and sparse years', () => {
+    const years = [
+      ...getYears(getSampleEntries()).map((year) => getStats(getSampleEntries(), year)),
+      getStats(diary([['2026-01-01', 'A', '']]), 2026),
+      getStats(diary([['2026-01-01', 'A', '', '3'], ['2026-01-02', 'A', '', '3']]), 2026),
+    ]
+    for (const stats of years) {
+      for (const { id } of getCards(stats)) {
+        const text = getCardText(id, stats)
+        expect(text.title || text.list?.length, id).toBeTruthy()
+        const words = [text.title, text.subtitle, ...(text.list ?? []).flatMap((item) => [item.label, item.value])]
+        expect(words.join(' | '), id).not.toMatch(/undefined|null|NaN/)
+      }
+    }
+  })
+  it('names a film for a poster on the four film cards only', () => {
+    const stats = getStats(getSampleEntries(), 2025)
+    const withFilm = getCards(stats).filter(({ id }) => {
+      const { film, list } = getCardText(id, stats)
+      return film || list?.every((item) => item.film)
+    })
+    expect(withFilm.map(({ id }) => id)).toEqual(['top-films', 'rewatches', 'oldest', 'first-last'])
+  })
+  it('keeps the most rewatched film apart from the others', () => {
+    const rows = [['2024-01-01', 'A'], ['2025-01-01', 'A'], ['2025-01-02', 'B'], ['2026-01-01', 'B'], ['2026-01-02', 'A'], ['2026-01-03', 'A']]
+    const { film, times, others } = getCardText('rewatches', getStats(diary(rows), 2026))
+    expect([film.title, times, others.map(({ title }) => title)]).toEqual(['A', 2, ['B']])
+    const one = getCardText('rewatches', getStats(diary([['2026-01-01', 'C', '2020', '', 'Yes']]), 2026))
+    expect([one.film, one.others.length, one.subtitle]).toEqual([null, 1, 'You went back to C.'])
+  })
+  it('names both months in a tie', () => {
+    const rows = [['2026-03-01', 'A'], ['2026-03-02', 'B'], ['2026-07-01', 'C'], ['2026-07-02', 'D'], ['2026-09-01', 'E']]
+    expect(getCardText('busiest-month', getStats(diary(rows), 2026)).title).toBe('March and July')
+  })
+})
+
+describe('a full year', () => {
+  it('shows every card', () => {
+    const entries = getSampleEntries()
+    expect(getYears(entries)).toEqual([2025, 2024])
+    const stats = getStats(entries, 2025)
+    expect(getCards(stats)).toHaveLength(14)
+    expect(stats.rewatches.mostRewatched).toMatchObject({ title: 'Moonstruck', views: 3 })
+  })
+})
+
+describe('parseUpload', () => {
+  it('accepts a loose diary.csv, for browsers that unzip downloads', async () => {
+    const file = new File([diaryCsv([['2026-01-01', 'A']])], 'diary.csv')
+    expect((await parseUpload(file)).entries).toHaveLength(1)
+  })
+  it('rejects other CSVs and empty diaries', async () => {
+    const watched = new File(['Date,Name,Year,Letterboxd URI\n2026-01-01,A,2020,x'], 'watched.csv')
+    await expect(parseUpload(watched)).rejects.toMatchObject({ code: 'bad-columns' })
+    const empty = new File([diaryCsv([])], 'diary.csv')
+    await expect(parseUpload(empty)).rejects.toMatchObject({ code: 'empty-diary' })
+  })
+})
+
+describe('card designs', () => {
+  it('has a design for every card', () => {
+    const cards = getCards({ ...getStats(getSampleEntries(), 2025), genreFilms: Array(3) })
+    expect(cards.map(({ id }) => id).filter((id) => !DESIGNS[id])).toEqual([])
+    expect(cards).toHaveLength(Object.keys(DESIGNS).length)
+  })
+  it('lights one frame per film, in at most 60 steps', () => {
+    for (const count of [1, 7, 60, 61, 1500]) {
+      const { steps } = getFrames(count)
+      expect(steps.join('').match(/M/g)).toHaveLength(count)
+      expect(steps.length).toBeLessThanOrEqual(60)
+    }
+  })
+  it('fits every poster in the box, and avoids a nearly empty last row', () => {
+    for (const [width, height] of [[350, 310], [280, 177], [720, 434], [420, 165]]) {
+      for (const count of [1, 3, 20, 110, 400]) {
+        const { columns, poster } = getWall(count, width, height)
+        const rows = Math.ceil(count / columns)
+        expect(poster * (columns + (columns - 1) * 0.06)).toBeLessThanOrEqual(width + 0.01)
+        expect(poster * (rows * 1.5 + (rows - 1) * 0.06)).toBeLessThanOrEqual(height + 0.01)
+        if (count >= 20) expect((count - 1) % columns).toBeGreaterThanOrEqual(columns / 2 - 1)
+      }
+    }
+    expect(getWall(20, 350, 310).columns).toBe(5)
+  })
+  it('fits every rewatched film in the box, with room for a standout twice the size', () => {
+    for (const [width, height] of [[350, 330], [280, 200], [720, 380], [490, 160], [100, 700], [900, 90]]) {
+      for (const count of [1, 2, 3, 4, 5, 10, 40, 150]) {
+        for (const standout of [false, true]) {
+          const { columns, rows, poster, lastRow } = getRewatchWall(count, standout, width, height)
+          expect(columns * rows).toBeGreaterThanOrEqual(count + (standout ? 3 : 0))
+          expect(poster * (columns + (columns - 1) * 0.08)).toBeLessThanOrEqual(width + 0.01)
+          expect(poster * (rows * 1.5 + (rows - 1) * 0.08)).toBeLessThanOrEqual(height + 0.01)
+          expect(lastRow).toBeGreaterThanOrEqual(0)
+          if (standout) expect(Math.min(columns, rows)).toBeGreaterThanOrEqual(2)
+        }
+      }
+    }
+  })
+  it('titles a poster only where the title can be read', () => {
+    expect(getTileTitle('Heat', 40)).toBeGreaterThanOrEqual(10)
+    expect(getTileTitle('Koyaanisqatsi', 40)).toBeNull()
+    expect(getTileTitle('Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb', 60)).toBeNull()
+    expect(getTileTitle('Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb', 200)).toBeGreaterThanOrEqual(10)
+  })
+  it('counts at most three posters a day in the length of the streak strip', () => {
+    const day = (count) => ({ films: Array(count).fill({}) })
+    expect(getStripLength([day(1)])).toBeCloseTo(1.16)
+    expect(getStripLength([day(1), day(2)])).toBeCloseTo(1.16 + 0.1 + 2.22)
+    expect(getStripLength([day(7)])).toBeCloseTo(getStripLength([day(3)]))
+  })
+  it('puts only posters that have loaded on the wall, in order', () => {
+    const films = ['a.jpg', null, undefined, 'late.jpg', 'c.jpg'].map((poster) => ({ poster }))
+    const loaded = new Set(['c.jpg', 'a.jpg'])
+    expect(getShown(films, (url) => loaded.has(url)).map((film) => film.poster)).toEqual(['a.jpg', 'c.jpg'])
+    expect(getShown(films, () => false)).toEqual([])
+  })
+  it('fits a poster for every film of the week, and larger ones for the favorite day', () => {
+    const label = { width: 60, height: 17, gap: 10 }
+    const heightOf = ({ across, onTop, perLine, poster }, counts) => {
+      expect(across * (perLine * poster * 1.08 - poster * 0.08 + (onTop ? 0 : label.width)) + (across - 1) * 2 * label.gap).toBeLessThanOrEqual(width + 0.01)
+      let height = -label.gap
+      for (let i = 0; i < counts.length; i += across) {
+        const lines = Math.ceil(Math.max(...counts.slice(i, i + across)) / perLine)
+        const posters = lines && poster * (lines * 1.58 - 0.08)
+        height += label.gap + (onTop ? label.height + posters : Math.max(label.height, posters))
+      }
+      return height
+    }
+    let width
+    for (const box of [[350, 340], [280, 230], [760, 125], [1296, 450], [1500, 340]]) {
+      width = box[0]
+      for (const [favorites, others] of [[[1], [0, 0, 0, 0, 0, 1]], [[6], [1, 2, 2, 2, 3, 4]], [[25], [10, 11, 13, 12, 18, 21]], [[78], [45, 48, 50, 47, 62, 70]], [[90], [2, 1, 0, 3, 4, 6]], [[15, 15], [4, 5, 3, 6, 9]]]) {
+        const week = getWeek(favorites, others, ...box, label)
+        expect(week.others.poster).toBeGreaterThan(3)
+        expect(week.others.poster).toBeLessThanOrEqual(week.favorite.poster * 0.6)
+        expect(heightOf(week.favorite, favorites) + heightOf(week.others, others) + 1.5 * label.gap).toBeLessThanOrEqual(box[1] + 0.01)
+      }
+    }
+  })
+  it('gives the favorite day the room when no other day has posters', () => {
+    const label = { width: 60, height: 17, gap: 10 }
+    for (const [width, height] of [[1480, 330], [350, 415], [280, 239], [760, 136]]) {
+      const { favorite, others } = getWeek([5], [0, 0, 0, 0, 0, 0], width, height, label)
+      expect(others).toEqual({ across: 3, onTop: false, perLine: 1, poster: 0 })
+      const lines = Math.ceil(5 / favorite.perLine)
+      const used = favorite.poster * (lines * 1.58 - 0.08) + (favorite.onTop ? 17 : 0) + 15 + 2 * 17 + 10
+      expect(used).toBeLessThanOrEqual(height + 0.01)
+      expect(favorite.poster).toBeGreaterThan(getWeek([5], [1, 1, 1, 1, 1, 1], width, height, label).favorite.poster)
+    }
+  })
+  it('has no poster layout for a favorite day without posters, or without room', () => {
+    const label = { width: 60, height: 17, gap: 10 }
+    expect(getWeek([0], [2, 1, 1, 0, 0, 1], 1480, 330, label)).toBeNull()
+    expect(getWeek([0, 0], [2, 1, 0, 0, 1], 1480, 330, label)).toBeNull()
+    expect(getWeek([5], [0, 0, 0, 0, 0, 0], 300, 40, label)).toBeNull()
+    expect(getWeek([5], [2, 1, 1, 0, 0, 1], 300, 20, label)).toBeNull()
+    expect(getWeek([5, 0], [2, 1, 0, 0, 1], 1480, 330, label)).not.toBeNull()
+  })
+  it('puts every viewing with a loaded poster under its weekday', () => {
+    const stats = getStats(diary([
+      ['2026-01-03', 'Twice'], ['2026-01-10', 'Twice'], ['2026-01-10', 'None'], ['2026-01-10', 'Broken'], ['2026-01-11', 'Sunday'],
+    ]), 2026)
+    const poster = { Twice: 'twice.jpg', None: null, Broken: 'broken.jpg', Sunday: 'sunday.jpg' }
+    const withWall = { ...stats, posterWall: stats.credits.map(({ title, year }) => ({ title, year, poster: poster[title] })) }
+    const days = getWeekPosters(withWall, (url) => url !== 'broken.jpg').map((films) => films.map((film) => film.title))
+    expect(days).toEqual([['Sunday'], [], [], [], [], [], ['Twice', 'Twice']])
+    expect(stats.weekdays[6]).toBe(4)
+  })
+  it('gives long credits more time, from 4 seconds up to a limit', () => {
+    const seconds = (count) => getCards(getStats(diary(Array.from({ length: count }, (_, i) => ['2026-01-01', `F${i}`])), 2026)).find((card) => card.id === 'credits').seconds
+    expect(seconds(1)).toBe(4)
+    expect(seconds(10)).toBe(4)
+    expect(seconds(50)).toBeCloseTo(7.47)
+    expect(seconds(110)).toBe(12)
+    expect(seconds(2000)).toBe(12)
+  })
+  it('lists the credits by month, in the order watched, without empty months', () => {
+    const rows = [['2026-03-09', 'C'], ['2026-01-20', 'B'], ['2026-01-05', 'A'], ['2026-03-09', 'D'], ['2026-12-31', 'E']]
+    const months = groupByMonth(getStats(diary(rows), 2026).credits)
+    expect(months.map(({ month, films }) => [month, films.map((film) => film.title).join('')])).toEqual([[0, 'AB'], [2, 'CD'], [11, 'E']])
+  })
+  it('says ten films only when there are ten', () => {
+    const rows = (count) => Array.from({ length: count }, (_, i) => [`2026-01-${10 + i}`, `F${i}`, '2026', '4'])
+    const text = (count) => getCardText('top-films', getStats(diary(rows(count)), 2026))
+    expect(text(12).list).toHaveLength(10)
+    expect(text(12).subtitle).toContain('10')
+    expect(text(9).list).toHaveLength(9)
+    expect(text(9).subtitle).toBe('Your top films of 2026.')
+  })
+})
+
+describe('getSummary', () => {
+  it('has five films, four facts and the type in a full year', () => {
+    const summary = getSummary(getStats(getSampleEntries(), 2025))
+    expect(summary.films).toHaveLength(5)
+    expect(summary.facts.map((fact) => fact.value)).toEqual(['42', '3.98', 'Saturday', 'October'])
+    expect(describeSummary(summary)).toContain('Top films released in 2025: One Battle After Another, ')
+  })
+  it('names only films released in the year, however few', () => {
+    const rows = [['2026-01-01', 'Old', '1999', '5'], ['2026-01-02', 'New', '2026', '3'], ['2026-01-03', 'Newer', '2026', '4']]
+    const stats = getStats(diary(rows), 2026)
+    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Newer', 'New'])
+    const shown = withPosters(stats, { 'new|2026': { poster: 'new.jpg', genres: [] }, 'newer|2026': { poster: 'newer.jpg', genres: [] }, 'old|1999': { poster: 'old.jpg', genres: [] } })
+    expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['newer.jpg', 'new.jpg'])
+  })
+  it('leaves out what a sparse or tied year cannot support', () => {
+    const summary = getSummary(getStats(diary([['2026-01-01', 'A']]), 2026))
+    expect(summary).toEqual({ year: 2026, films: [], facts: [{ value: '1', label: 'film' }], type: null })
+    expect(describeSummary(summary)).toBe('My 2026 in film. 1 film. Letterboxd Wrapped.')
+  })
+})
+
+describe('a year with only TV shows', () => {
+  it('still has a story, with no films in it', () => {
+    const stats = getStats([], 2026)
+    expect(getCards(stats).map((card) => card.id)).toEqual(['opening', 'total', 'credits', 'summary'])
+    for (const { id } of getCards(stats)) expect(() => getCardText(id, stats)).not.toThrow()
+    expect(getSummary(stats)).toEqual({ year: 2026, films: [], facts: [{ value: '0', label: 'films' }], type: null })
+  })
+})
+
+describe('getTitleFit', () => {
+  it('keeps short titles on one line and never sizes below the longest word', () => {
+    expect(getTitleFit('The 2020s')).toEqual({ oneLine: true, wide: 9, narrow: 5 })
+    expect(getTitleFit('Eternal Sunshine of the Spotless Mind')).toEqual({ oneLine: false, wide: 23, narrow: 15 })
+    expect(getTitleFit('Koyaanisqatsi').narrow).toBe(13)
+  })
+  it('allows for wide characters', () => {
+    expect(getTitleFit('弟弟弟').wide).toBe(6)
+    expect(getTitleFit('March').narrow).toBe(5.5)
+  })
+})
+
+describe('movePosition', () => {
+  const at = (index) => ({ index, run: 4 })
+  it('leaves the countdown forwards only, and never goes back to it', () => {
+    expect(movePosition(at(COUNTDOWN), 1, 3)).toEqual({ index: 0, run: 5 })
+    expect(movePosition(at(COUNTDOWN), -1, 3)).toEqual(at(COUNTDOWN))
+    expect(movePosition(at(0), -1, 3)).toEqual({ index: 0, run: 5 })
+  })
+  it('jumps over a skipped card in both directions', () => {
+    expect(movePosition(at(1), 1, 5, 2).index).toBe(3)
+    expect(movePosition(at(3), -1, 5, 2).index).toBe(1)
+    expect(movePosition(at(1), 1, 5, -1).index).toBe(2)
+    expect(movePosition(at(0), -1, 5, -1).index).toBe(0)
+  })
+  it('stops at the last card', () => {
+    expect(movePosition(at(1), 1, 3).index).toBe(2)
+    expect(movePosition(at(2), 1, 3)).toEqual(at(2))
+  })
+})

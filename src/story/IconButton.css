@@ -1,0 +1,19 @@
+/* The tap area is 44px, and a negative margin puts the icon itself on the edge. */
+.icon-button {
+  --inset: calc((0.875rem - 2.75rem) / 2);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--light);
+}
+.icon-button[data-edge='left'] { margin-left: var(--inset); }
+.icon-button[data-edge='right'] { margin-right: var(--inset); }
+.icon-button svg { display: block; width: 0.875rem; height: 1rem; }
+.icon-button:focus-visible { outline-offset: 0; }
+@media (hover: hover) {
+  .icon-button:hover { background: color-mix(in srgb, var(--light) 18%, transparent); }
+}

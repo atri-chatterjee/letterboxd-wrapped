@@ -1,20 +1,61 @@
-### For letterboxd wrapped (So you don't have to pay for premium)
+# Boxd Wrapped
 
-Uses OMDB_API (To create key use link below and create a secrets.py file where OMDB_API_KEY = 'YOUR_API_KEY')
-There is a secrets_template.py where you can put the key in and rename to my_secrets.py 
+Your year in film as a tap-through story, without paying for Letterboxd Pro. Upload your Letterboxd export to see your busiest month, longest streak, top-rated films, favorite decade and more.
 
-https://www.omdbapi.com/apikey.aspx
+Your export is read in your browser and never uploaded. If you turn on posters, the titles and years of all films in each year you open are sent to TMDB. Nothing else from your diary is.
 
-Also, rename config_template.json to config.json. 
-Insert path to Letterboxd diary in csv form at csv file path. 
-Insert path to cache once created after the first api call. 
+## Run it
 
-Install pip packages before running 
-``` console 
-pip install -r requirements.txt
+You need [Node.js](https://nodejs.org) 20.19+ or 22.12+.
+
+```console
+git clone https://github.com/atri-chatterjee/letterboxd-wrapped.git
+cd letterboxd-wrapped
+make start
 ```
 
-To run  
-``` console 
-python app.py 
-```
+Open http://localhost:5173. The first start also installs the dependencies. To stop the app, run `make stop`.
+
+No `make`? Run `npm install`, then `npm run dev`.
+
+## Get your Letterboxd data
+
+1. On the Letterboxd website, open **Settings → Data**.
+2. Choose **Export your data** to download a ZIP file.
+3. Choose that ZIP in the app, or drop it on the page. If your computer unzipped it, use `diary.csv`.
+
+Only films logged with a date count.
+
+Your diary is remembered in this browser only, so you don't have to import it again. So is what TMDB says about its films, for 30 days each, if you use a key. To remove both, choose **Use a different file** at the end of the movie.
+
+## Movie posters (optional)
+
+The app can look up posters and genres, and spot TV shows, on [TMDB](https://www.themoviedb.org) with a free API key.
+
+1. Get a key from your [TMDB API settings](https://www.themoviedb.org/settings/api).
+2. Run `cp .env.example .env`.
+3. Set `TMDB_API_KEY` in `.env` to the **API Key**, not the Read Access Token. The app picks it up right away.
+
+`.env` is git-ignored. Never commit it.
+
+**What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year, which opens first. A film that isn't found is also searched among TMDB's TV shows. Your browser then loads the images from TMDB. Without a key, nothing is sent.
+
+**TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if no TMDB movie has its title and year, but a TV show has the same title and started within a year of it. If a movie with that title is just as close, or the lookup fails, the entry stays in. Your saved diary isn't changed. The lookup has until the end of the opening slide; a show found later stays in until you start the story again.
+
+**Where it works:** the key stays in the local server that `make start` runs, never in the browser. A static build (`npm run build`) has no server, so it has no posters and no genre card, and TV shows count as films.
+
+## Other commands
+
+| Command | What it does |
+| --- | --- |
+| `make test` | Runs the tests |
+| `make stats YEAR=2025` | Prints a year's stats from an export ZIP in the project folder (default: latest year) |
+| `make start PORT=5174` | Starts the app on another port |
+
+---
+
+<img src="src/ui/tmdb.svg" alt="TMDB" width="120">
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+An independent fan project, not made by Letterboxd.

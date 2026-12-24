@@ -1,0 +1,136 @@
+import { pickGenreFilms } from '../stats/genreFilms.js'
+import { TOP_FILM_COUNT } from '../stats/getStats.js'
+import { getCards } from '../story/cards.js'
+import { filmKey } from './parseDiary.js'
+
+// The films each card names. These are looked up first.
+const CARD_FILMS = {
+  'top-films': (stats) => stats.topReleases,
+  rewatches: (stats) => [stats.rewatches.mostRewatched],
+  oldest: (stats) => [stats.oldestFilm],
+  'first-last': (stats) => [stats.firstFilm, stats.lastFilm],
+  summary: (stats) => stats.topReleases,
+}
+
+const BATCH = 5 // small, because a batch is only answered when its slowest film is
+const BATCHES_AT_ONCE = 4 // the server has its own limit on requests to TMDB
+const MAX_FAILURES = 3 // in a row, before the rest isn't tried
+const RETRY_PAUSE_MS = 1000 // long enough for most restarts of the dev server
+
+const keyOf = ({ title, year }) => filmKey(title, year)
+
+const byKey = (films) => new Map(films.map(({ title, year }) => [keyOf({ title, year }), { title, year }]))
+
+/**
+ * Every film of the year, once each, as { title, year } and nothing else: first the
+ * ones cards name, then the rest in the order they were watched.
+ */
+export function getPosterFilms(stats) {
+  const named = getCards(stats).flatMap(({ id }) => CARD_FILMS[id]?.(stats) ?? []).filter(Boolean)
+  return [...byKey([...named, ...stats.credits]).values()]
+}
+
+/** One { poster, genres } per film, or null where the lookup failed. Null instead of a list if the whole batch failed. */
+async function askServer(films, { signal, fetch }) {
+  try {
+    const response = await fetch('/api/posters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(films),
+      signal,
+    })
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Looks films up in small batches, a few side by side, calling onFound({ filmKey: { poster, genres } })
+ * after each one. Films without an answer are tried once more at the end; if that fails too, they are
+ * reported as null. Once `signal` aborts, nothing more is sent or reported. Never rejects.
+ */
+export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS }) {
+  /** Reports what it finds and returns the films without an answer. */
+  const lookUp = async (wanted) => {
+    const missing = new Set(wanted)
+    let next = 0
+    let failures = 0
+    const work = async () => {
+      while (next < wanted.length && failures < MAX_FAILURES && !signal?.aborted) {
+        const batch = wanted.slice(next, (next += BATCH))
+        const found = await askServer(batch, { signal, fetch })
+        if (signal?.aborted) return
+        failures = found ? 0 : failures + 1
+        const answered = batch.flatMap((film, i) => (found?.[i] ? [[film, found[i]]] : []))
+        for (const [film] of answered) missing.delete(film)
+        if (answered.length) onFound(Object.fromEntries(answered.map(([film, details]) => [keyOf(film), details])))
+      }
+    }
+    await Promise.all(Array.from({ length: BATCHES_AT_ONCE }, work))
+    return [...missing]
+  }
+
+  let missing = await lookUp(films)
+  if (!missing.length || signal?.aborted) return
+  await new Promise((resolve) => setTimeout(resolve, pause))
+  if (signal?.aborted) return
+  missing = await lookUp(missing)
+  if (missing.length && !signal?.aborted) onFound(Object.fromEntries(missing.map((film) => [keyOf(film), null])))
+}
+
+/** The entries that aren't known to be TV shows. An unanswered or failed lookup keeps its film. */
+export const withoutShows = (entries, posters) => entries.filter((entry) => !posters[entry.filmKey]?.isShow)
+
+/** The films still to be looked up: never answered, or their lookup failed. */
+export const withoutAnswer = (films, posters) => films.filter((film) => !posters[keyOf(film)])
+
+/** The known answers for these films, by filmKey. */
+export const answersFor = (films, posters) =>
+  Object.fromEntries(films.map((film) => [keyOf(film), posters[keyOf(film)]]).filter(([, answer]) => answer))
+
+/**
+ * The best films released in the year. If a lookup failed, its film stays. Films known to have no poster make way for the
+ * next best, unless that leaves too few for the card. Then all stay, and none has a
+ * poster: the card shows them as text. A poster still being looked up is undefined.
+ */
+function pickReleases(stats, posters) {
+  const films = stats.rankedFilms
+    .filter((film) => film.year === stats.year)
+    .map((film) => ({ ...film, details: posters[keyOf(film)] }))
+  const kept = films.filter(({ details }) => !details || details.poster)
+  if (kept.length < Math.min(3, films.length)) return films.slice(0, TOP_FILM_COUNT).map(({ details, ...film }) => ({ ...film, poster: null }))
+  return kept.slice(0, TOP_FILM_COUNT).map(({ details, ...film }) => ({ ...film, poster: details && details.poster }))
+}
+
+/**
+ * Pure: copies stats, giving each film a card shows a `poster`: an image URL or null.
+ * Adds `posterWall`, every film of the year in the order they were watched. There, a
+ * poster that is still being looked up is undefined. Also adds `genreFilms`, from the
+ * films whose poster is known so far; `genresPending` says whether more may follow.
+ */
+export function withPosters(stats, posters) {
+  const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
+  const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
+  const known = stats.rankedFilms.filter((film) => posters[keyOf(film)]?.poster)
+  return {
+    ...stats,
+    posterWall: [...byKey(stats.credits)].map(([key, film]) => ({ ...film, poster: posters[key] && posters[key].poster })),
+    topFilms: stats.topFilms.map(add),
+    topReleases: pickReleases(stats, posters),
+    genreFilms: pickGenreFilms(known.map((film) => ({ ...film, ...posters[keyOf(film)] }))),
+    genresPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
+    rewatches: {
+      ...stats.rewatches,
+      films: stats.rewatches.films.map(addOrPending),
+      mostRewatched: addOrPending(stats.rewatches.mostRewatched),
+    },
+    longestStreak: {
+      ...stats.longestStreak,
+      days: stats.longestStreak.days.map((day) => ({ ...day, films: day.films.map(add) })),
+    },
+    oldestFilm: add(stats.oldestFilm),
+    firstFilm: add(stats.firstFilm),
+    lastFilm: add(stats.lastFilm),
+  }
+}

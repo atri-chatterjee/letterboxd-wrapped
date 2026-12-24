@@ -1,0 +1,29 @@
+/* The last card has no row of controls below it, so on small screens it uses that space. */
+@media (max-aspect-ratio: 1/1), (max-height: 30rem) {
+  .story .card-summary { padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom)); }
+}
+
+.summary-side { display: grid; gap: clamp(0.75rem, 4cqh, 2rem); }
+.summary-actions { display: grid; gap: 0.5rem; max-width: 28rem; }
+/* The years and the file button share their lines, so many years still take little height. */
+.after-movie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
+.other-years { display: contents; }
+.other-years button { min-width: 2.75rem; padding-inline: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.other-file { color: var(--dim); font-size: 0.9375rem; }
+.other-file:hover { color: var(--light); }
+.after-movie button:focus-visible { outline-offset: -2px; } /* clear of the lines above and below */
+
+@media (max-aspect-ratio: 1/1) {
+  .summary-side { justify-items: center; gap: 0.5rem; }
+  .summary-actions .actions, .after-movie { justify-content: center; }
+  .after-movie { column-gap: 0.25rem; }
+  .other-file { margin-inline: 0.5rem; }
+}
+@media (max-width: 24rem) {
+  .summary-actions .actions { column-gap: 1.25rem; }
+  .summary-actions .button { min-height: 2.75rem; padding-block: 0.5rem; }
+}
+/* Phones on their side */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .summary .summary-side .title { max-width: none; font-size: 2rem; }
+}
