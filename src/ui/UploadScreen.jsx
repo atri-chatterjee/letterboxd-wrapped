@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import letterboxdLogo from '../assets/letterboxd-logo-h.svg?no-inline'
 import { parseUpload } from '../data/parseExport.js'
-import ExportHelp from './ExportHelp.jsx'
 
 // Downloads the export for someone signed in to Letterboxd.
 // Tested fallback, a plain page with an "Export Data" link: https://letterboxd.com/user/exportdata/
@@ -134,7 +133,6 @@ export default function UploadScreen({ onEntries }) {
                       Get my data
                     </a>
                   )}
-                  <ExportHelp />
                 </div>
                 <p className="drop-hint">{status === 'dragging' ? 'Let go to open your export.' : 'or drop your ZIP here'}</p>
               </div>

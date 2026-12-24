@@ -51,7 +51,7 @@ Adding a slide takes an entry in `cards.js`, words in `cardText.js`, a component
 - The last slide has a "Select a different year" dropdown.
 - A persona doesn't repeat across a diary's years.
 
-Removed on purpose. Don't bring these back in the app: the TMDB credit, the privacy line, the "independent fan project" line, an About link, the demo, a list of export steps, the arrow-key hint, the "You logged N films" line, the logo's link, and the red curtain behind the persona (the opening curtain stays). The README keeps its own TMDB and fan-project notes.
+Removed on purpose. Don't bring these back in the app: the TMDB credit, the privacy line, the "independent fan project" line, an About link, the demo, a list of export steps, the "i" help button beside the import page's button, the arrow-key hint, the "You logged N films" line, the logo's link, and the red curtain behind the persona (the opening curtain stays). The README keeps its own TMDB and fan-project notes.
 
 ## Phones
 

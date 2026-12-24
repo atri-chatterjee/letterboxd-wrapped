@@ -103,12 +103,12 @@ button:disabled { cursor: default; }
 .lobby-side { display: grid; gap: clamp(1.5rem, 4dvh, 2.5rem); max-width: 30rem; }
 .lobby-actions { display: grid; justify-content: center; justify-items: center; gap: 0.25rem; }
 /* One size for both steps, so nothing moves when the button changes. */
-.import { position: relative; display: flex; }
+.import { display: flex; }
 .import .button { display: grid; place-items: center; width: 11rem; height: 3.25rem; text-decoration: none; }
 /* Only where there is a mouse to drag with. An outline takes no room, so its two looks don't shift anything. */
 .drop-hint { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .drop-zone { display: grid; justify-items: center; gap: 0.625rem; padding: 1rem 3rem 0.75rem; outline: 1px dashed transparent; outline-offset: -1px; }
+  .drop-zone { display: grid; justify-items: center; gap: 0.625rem; padding: 1rem 1rem 0.75rem; outline: 1px dashed transparent; outline-offset: -1px; }
   .drop-zone[data-box='true'] { outline-color: var(--dim); }
   .drop-hint { display: block; visibility: hidden; font-size: 0.875rem; line-height: 1.4; color: var(--dim); }
   .drop-zone[data-box='true'] .drop-hint { visibility: visible; }
@@ -118,15 +118,6 @@ button:disabled { cursor: default; }
 }
 .other-step { display: grid; place-items: center; color: var(--dim); font-size: 0.9375rem; text-decoration: none; }
 .other-step.text-button:hover { color: var(--light); }
-.help-button { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 2.75rem; height: 2.75rem; padding: 0 0 0 0.5rem; display: grid; align-items: center; justify-items: start; }
-.help-button span { width: 0.875rem; height: 0.875rem; display: grid; place-items: center; border: 1px solid var(--dim); border-radius: 50%; font: 400 0.625rem/1 var(--title-font); }
-.help-button:focus-visible { outline: none; } /* the ring goes round the circle, clear of Import */
-.help-button:focus-visible span { outline: 2px solid var(--light); outline-offset: 3px; }
-.help-button:hover span, .help-button[aria-expanded='true'] span { border-color: currentColor; }
-.help-tip { position: absolute; z-index: 1; top: 100%; left: 50%; translate: -50%; width: 17rem; max-width: calc(100vw - 2 * var(--gutter)); padding-top: 0.5rem; }
-.help-tip > span { display: block; padding: 0.75rem 1rem; background: var(--light); color: var(--picture); font-size: 0.9375rem; }
-.help-tip a { color: inherit; font-weight: 600; text-underline-offset: 0.2em; }
-.help-tip a:focus-visible { outline-color: var(--picture); outline-offset: 2px; }
 @media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
   .lobby-title { flex-wrap: nowrap; font-size: min(7vw, 26dvh); white-space: nowrap; }
   .lobby-side { max-width: none; }
