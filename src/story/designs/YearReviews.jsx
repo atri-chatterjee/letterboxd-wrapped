@@ -94,13 +94,12 @@ export default function YearReviews({ stats }) {
       clearTimeout(timer)
     }
   }, [settled, JSON.stringify(found)])
-  const { title, total } = text
+  const { title } = text
   const [first, longest] = text.reviews.map((review, i) => ({ ...review, poster: posters[i] }))
   return (
     <div ref={root} className={settled ? 'year-reviews' : 'year-reviews is-waiting'}>
       <div className="year-reviews-total">
         <Title className="focus-in">{title}</Title>
-        <p className="year-reviews-dim focus-in">{total}</p>
       </div>
       {longest ? (
         <div className="year-reviews-pair">

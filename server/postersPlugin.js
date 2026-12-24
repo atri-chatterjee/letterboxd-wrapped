@@ -3,7 +3,11 @@ import { createFilmFinder } from './tmdb.js'
 export const POSTERS_PATH = '/api/posters'
 const MAX_FILMS = 20
 const MAX_BODY = 20_000
+const MAX_ID = 1_000_000_000 // far above TMDB's ids, which are in the millions
 const WORK_MS = 50_000 // then what is found is answered, ahead of Vercel's limit of 60 s (vercel.json)
+
+/** { id }, TMDB's, asks for a film's directors. */
+const isId = (film) => film?.title === undefined && Number.isSafeInteger(film?.id) && film.id > 0 && film.id <= MAX_ID
 
 const isFilm = (film) =>
   typeof film?.title === 'string' &&
@@ -21,14 +25,15 @@ async function readFilms(body) {
   }
   try {
     const films = JSON.parse(Buffer.concat(chunks).toString())
-    return Array.isArray(films) && films.length <= MAX_FILMS && films.every(isFilm) ? films : null
+    return Array.isArray(films) && films.length <= MAX_FILMS && films.every((film) => isId(film) || isFilm(film)) ? films : null
   } catch {
     return null
   }
 }
 
 /**
- * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show, or null if its lookup failed.
+ * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show and the film's TMDB id,
+ * or null if its lookup failed. An item { id } is answered with { directors }.
  * If every lookup failed the status is 502, so the app knows not to send the rest. After `workMs` the answer is
  * sent as it stands, marked `partial`, with null for each film still being looked up. Resolves to
  * { status, body, partial }, or to null once `signal` aborts because the page has gone: its lookups are dropped.
@@ -46,7 +51,10 @@ async function answerPosters({ method, type, body, signal }, { findFilm, warn, w
   const stopped = new Promise((_, reject) => stop.addEventListener('abort', () => reject(stop.reason), { once: true }))
   stopped.catch(() => {})
   // Another page may still want a lookup this one gives up on, so each is raced against the clock.
-  const results = await Promise.allSettled(films.map(({ title, year }) => Promise.race([findFilm({ title, year }, stop), stopped])))
+  const results = await Promise.allSettled(films.map((film) => Promise.race([
+    isId(film) ? findFilm.directors(film.id, stop) : findFilm({ title: film.title, year: film.year }, stop),
+    stopped,
+  ])))
   if (signal.aborted) return null
   const failed = results.filter((result) => result.status === 'rejected')
   const found = results.map((result) => (result.status === 'fulfilled' ? result.value : null))

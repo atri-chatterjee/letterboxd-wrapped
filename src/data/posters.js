@@ -1,4 +1,4 @@
-import { pickGenreFilms } from '../stats/genreFilms.js'
+import { getTakes, pickHotTake } from '../stats/hotTake.js'
 import { releasedIn, TOP_FILM_COUNT } from '../stats/getStats.js'
 import { getCards } from '../story/cards.js'
 import { filmKey } from './parseDiary.js'
@@ -59,7 +59,7 @@ async function askServer(films, { signal, fetch }) {
  * growing pauses; those still unanswered at the end are reported as null. Once `signal` aborts, nothing
  * more is sent or reported. Never rejects.
  */
-export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS }) {
+export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS, size = BATCH, key = keyOf }) {
   let limited = false // the live site has said to slow down
   /** Sends at most `requests` batches, reports what they find and returns { missing, sent }. */
   const lookUp = async (wanted, requests) => {
@@ -69,7 +69,7 @@ export async function fetchPosters(films, { onFound, signal, fetch = globalThis.
     let failures = 0
     const work = async () => {
       while (next < wanted.length && sent < requests && failures < MAX_FAILURES && !signal?.aborted) {
-        const batch = wanted.slice(next, (next += BATCH))
+        const batch = wanted.slice(next, (next += size))
         sent += 1
         const found = await askServer(batch, { signal, fetch })
         if (signal?.aborted) return
@@ -78,7 +78,7 @@ export async function fetchPosters(films, { onFound, signal, fetch = globalThis.
         failures = answers ? 0 : failures + 1
         const answered = batch.flatMap((film, i) => (answers?.[i] ? [[film, answers[i]]] : []))
         for (const [film] of answered) missing.delete(film)
-        if (answered.length) onFound(Object.fromEntries(answered.map(([film, details]) => [keyOf(film), details])))
+        if (answered.length) onFound(Object.fromEntries(answered.map(([film, details]) => [key(film), details])))
       }
     }
     await Promise.all(Array.from({ length: BATCHES_AT_ONCE }, work))
@@ -97,7 +97,7 @@ export async function fetchPosters(films, { onFound, signal, fetch = globalThis.
     missing = again.missing
     requests -= again.sent
   }
-  if (missing.length && !signal?.aborted) onFound(Object.fromEntries(missing.map((film) => [keyOf(film), null])))
+  if (missing.length && !signal?.aborted) onFound(Object.fromEntries(missing.map((film) => [key(film), null])))
 }
 
 /** The entries that aren't known to be TV shows. An unanswered or failed lookup keeps its film. */
@@ -125,23 +125,24 @@ function pickBest(ranked, posters) {
 /**
  * Pure: copies stats, giving each film a card shows a `poster`: an image URL or null.
  * Adds `posterWall`, every film of the year in the order they were watched. There, a
- * poster that is still being looked up is undefined. Also adds `genreFilms`, from the
- * films whose poster is known so far; `genresPending` says whether more may follow.
+ * poster that is still being looked up is undefined. Also adds the hottest take and the
+ * ratings it is picked from; `ratedPending` says whether more may follow.
  */
 export function withPosters(stats, posters) {
   const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
   const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
-  const known = stats.rankedFilms.filter((film) => posters[keyOf(film)]?.poster)
   const topReleases = pickBest(stats.rankedFilms.filter((film) => releasedIn(film, stats.year)), posters)
   return {
     ...stats,
     // The number 1 film can change when one without a poster makes way.
     reviews: { ...stats.reviews, ofTopFilm: reviewOfTop(stats.reviews.byFilm, topReleases) },
-    posterWall: [...byKey(stats.credits)].map(([key, film]) => ({ ...film, poster: posters[key] && posters[key].poster })),
+    posterWall: [...byKey(stats.credits)].map(([key, film]) =>
+      ({ ...film, poster: posters[key] && posters[key].poster, ...(posters[key]?.isShow && { isShow: true }) })),
     topReleases,
     bestFilms: pickBest(stats.rankedFilms, posters), // from any release year
-    genreFilms: pickGenreFilms(known.map((film) => ({ ...film, ...posters[keyOf(film)] }))),
-    genresPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
+    hotTake: pickHotTake(stats.rankedFilms, posters), // ratedPending says whether it may still be found
+    takes: getTakes(stats.rankedFilms, posters),
+    ratedPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
     rewatches: {
       ...stats.rewatches,
       films: stats.rewatches.films.map(addOrPending),

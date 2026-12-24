@@ -1,10 +1,12 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { parseDay } from '../../data/dates.js'
+import { filmKey } from '../../data/parseDiary.js'
 import { isLoaded } from '../../data/images.js'
 import Poster from '../../ui/Poster.jsx'
 import Title from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
 import { averageText, monthName } from '../format.js'
+import { scramble } from '../guess.js'
 import Subtitle from './Subtitle.jsx'
 import { useBox } from './useBox.js'
 import CountUp from './CountUp.jsx'
@@ -94,7 +96,9 @@ export function Total({ stats }) {
   const count = stats.totalEntries
   const { columns, width, height, steps } = getFrames(count)
   // Settled when the card comes up. Without any poster by then, it's the frames.
-  const [posters] = useState(() => (HAS_POSTERS ? getShown(stats.posterWall, isLoaded) : []))
+  // Mixed up, so it doesn't tell which film was watched first: the guess slide may ask that.
+  const [posters] = useState(() => (HAS_POSTERS ? getShown(stats.posterWall, isLoaded) : [])
+    .toSorted((a, b) => scramble(filmKey(a.title, a.year)) - scramble(filmKey(b.title, b.year))))
   const hasWall = posters.length > 0
   return (
     <>
@@ -221,31 +225,6 @@ export function Ratings({ stats }) {
         </div>
       </div>
       <Subtitle at={1.9}>{subtitle}</Subtitle>
-    </>
-  )
-}
-
-const SMALLEST = 0.28 // a decade with hardly any films, next to the favorite at 1
-
-/** Decades set in type, each as large as its share of the year. */
-export function Decade({ stats }) {
-  const { title, subtitle } = getCardText('decade', stats)
-  const { favoriteDecade, decades } = stats
-  const sized = decades.map(({ decade, count }) => ({
-    decade,
-    size: SMALLEST + (1 - SMALLEST) * (count / favoriteDecade.count),
-  }))
-  return (
-    <>
-      <h2 className="sr-only">{title}</h2>
-      <div className="decades" style={{ '--total': sized.reduce((sum, { size }) => sum + size, 0), '--gaps': sized.length - 1 }} aria-hidden="true">
-        {sized.map(({ decade, size }, i) => (
-          <p key={decade} className="line-in" data-peak={decade === favoriteDecade.decade} style={{ '--size': size, '--i': i * 0.6 }}>
-            {decade}s
-          </p>
-        ))}
-      </div>
-      <Subtitle at={0.9 + decades.length * 0.17}>{subtitle}</Subtitle>
     </>
   )
 }

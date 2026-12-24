@@ -26,6 +26,7 @@ const realFetch = globalThis.fetch
 const tmdb = { calls: 0, refused: 0, limit: Infinity, recent: [] }
 const kindOf = (title) => title.split(' ')[0] // 'Known', 'Obscure' (little-known: three requests) or 'Unlisted' (no match)
 const posterOf = (title) => `/${title.replaceAll(' ', '_')}.jpg`
+const idOf = (title) => Number(title.split(' ').at(-1)) + 1
 
 async function fakeTmdb(input, { signal } = {}) {
   const url = new URL(input)
@@ -41,11 +42,16 @@ async function fakeTmdb(input, { signal } = {}) {
     tmdb.refused += 1
     return { ok: false, status: 429, headers: new Headers() } // no Retry-After: the harder case
   }
+  if (url.pathname.endsWith('/credits')) { // one director for every five films
+    const id = Number(url.pathname.split('/').at(-2))
+    const director = { job: 'Director', id: 1 + Math.floor(id / 5), name: `Director ${id}`, profile_path: '/face.jpg' }
+    return { ok: true, status: 200, json: async () => ({ crew: [director] }) }
+  }
   const title = url.searchParams.get('query')
   const year = Number(url.searchParams.get('primary_release_year')) || 2020
   const found = url.pathname.endsWith('/search/movie') && kindOf(title) !== 'Unlisted'
   const movie = {
-    title, original_title: title, release_date: `${year}-05-01`, poster_path: posterOf(title),
+    id: idOf(title), title, original_title: title, release_date: `${year}-05-01`, poster_path: posterOf(title),
     genre_ids: [18], original_language: 'en', vote_average: 7, vote_count: kindOf(title) === 'Known' ? 500 : 5,
   }
   return { ok: true, status: 200, json: async () => ({ results: found ? [movie] : [] }) }
@@ -55,7 +61,8 @@ process.env.TMDB_API_KEY = 'pretend-key' // whatever the shell holds, the app co
 console.warn = () => {} // the app warns for every batch with a failure
 
 const { fetchPosters } = await import('../src/data/posters.js')
-const { saveFilms } = await import('../src/data/savedFilms.js')
+const { saveFilms, saveDirectors } = await import('../src/data/savedFilms.js')
+const { fetchDirectors } = await import('../src/data/directors.js')
 const { filmKey } = await import('../src/data/parseDiary.js')
 
 /* Made-up films: 8% little-known, 3% that TMDB doesn't list. */
@@ -137,6 +144,18 @@ async function openYear(films, url) {
     },
   })
   const seconds = ((performance.now() - started) * SCALE) / 1000
+  // Then their directors, as the app does once the posters are in.
+  const posters = { ...answers }
+  const directed = {}
+  await fetchDirectors(films.map((f) => ({ ...f, rating: null, watchedDate: '' })), posters, {
+    fetch: (_, options) => send(url, options),
+    onFound: (found) => {
+      Object.assign(directed, found)
+      saveDirectors(found)
+    },
+  })
+  const directorSeconds = ((performance.now() - started) * SCALE) / 1000 - seconds
+  const directorless = Object.values(posters).filter((a) => a?.id).length - Object.values(directed).filter(Boolean).length
   const saved = JSON.parse(storage.get('letterboxd-wrapped-films') ?? '{"films":{}}').films
   const listed = films.filter(({ title }) => kindOf(title) !== 'Unlisted')
   const found = listed.filter(({ title, year }) => answers[filmKey(title, year)]?.poster).length
@@ -144,7 +163,7 @@ async function openYear(films, url) {
   const wronglySaved = listed.filter(({ title, year }) => saved[filmKey(title, year)] && !saved[filmKey(title, year)][1]).length
   const again = [...asked].filter(([, times]) => times > 1).map(([key]) => key)
   const recovered = again.filter((key) => answers[key]).length
-  return { seconds, found, missing: listed.length - found, wronglySaved, again: again.length, recovered }
+  return { seconds, directorSeconds, directorless, found, missing: listed.length - found, wronglySaved, again: again.length, recovered }
 }
 
 let run = 0
@@ -182,6 +201,8 @@ async function measure(label, users, shared, { instances = 1, limit = Infinity }
     '429s': tmdb.refused,
     'typical s': +times[Math.floor(times.length / 2)].toFixed(1),
     'slowest s': +times.at(-1).toFixed(1),
+    'directors slowest +s': +Math.max(...results.map((r) => r.directorSeconds)).toFixed(1),
+    'films without directors': sum('directorless'),
     'TMDB/s avg': Math.round(tmdb.calls / took),
     'TMDB/s peak': Math.max(0, ...perSecond),
     'peak MB': Math.round(peakMemory / 1e6),

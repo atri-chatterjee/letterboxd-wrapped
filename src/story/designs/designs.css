@@ -5,6 +5,7 @@
 @property --lit { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 
 .card { isolation: isolate; }
+.card-opening { --push: 4s; }
 .card > :first-child { min-width: 0; min-height: 0; }
 
 /* Velvet folds, for the curtain that opens the story. */
@@ -106,7 +107,7 @@
   animation: strip-in calc(0.9s / var(--pace)) cubic-bezier(0.2, 0.7, 0.2, 1) calc(0.3s / var(--pace)) both;
 }
 /* Centered when it fits; otherwise it runs from the first day to the last. */
-.strip-days { width: max-content; min-width: 100%; display: flex; justify-content: center; gap: calc(var(--poster) * 0.1); padding-inline: var(--gutter); animation: strip-run calc(var(--seconds) - 1.5s * var(--slow)) linear calc(1.2s / var(--pace)) both; }
+.strip-days { width: max-content; min-width: 100%; display: flex; justify-content: center; gap: calc(var(--poster) * 0.1); padding-inline: var(--gutter); animation: strip-run calc(2.5s * var(--slow)) linear calc(1.2s / var(--pace)) both; }
 .strip-day { flex: none; padding: calc(var(--poster) * 0.08) calc(var(--poster) * 0.08) 0; background: var(--light); color: var(--picture); }
 .strip-day > div { display: flex; gap: calc(var(--poster) * 0.06); }
 .strip .poster { width: var(--poster); }
@@ -151,13 +152,6 @@
 .top-films .top-film:first-child > .top-quote { grid-column: 1 / -1; max-width: 32em; margin-top: 0.8em; }
 .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { width: min(36cqh, 14cqw); }
 
-/* Genres: the sizes come from Genres.jsx */
-.genres { list-style: none; margin: 0; padding: 0; width: 100%; height: 100%; max-width: 88rem; display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); place-content: center stretch; gap: var(--gap); }
-.genres li { display: grid; grid-template-columns: var(--poster) minmax(0, 1fr); align-items: center; column-gap: var(--gap); }
-.genres .poster { width: 100%; }
-.genre-name { margin: 0; font: 400 var(--genre) / 1.2 var(--title-font); white-space: nowrap; animation: focus-in calc(0.9s / var(--pace)) cubic-bezier(0.2, 0.6, 0.2, 1) calc(0.3s / var(--pace)) both; }
-.genre-film { overflow-wrap: anywhere; font-size: var(--title); font-weight: 500; line-height: 1.2; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
-
 /* Rewatches */
 /* The films get all the height there is; Rewatches measures this box. */
 .rewatched { --films: 50cqw; grid-template: minmax(0, 1fr) / auto auto; }
@@ -186,13 +180,8 @@
 .rewatch-titles li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rewatch-titles[data-short='true'] li > span:first-child { max-width: 13em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rewatch-titles .standout { flex-basis: 100%; font-size: 1.5em; }
-.rewatch-titles .more { color: var(--dim); animation: focus-in calc(0.9s / var(--pace)) ease-out calc(2.2s / var(--pace)) both; }
+.rewatch-titles .more { color: var(--dim); animation: focus-in calc(0.9s / var(--pace)) ease-out calc(2.2s / var(--pace)) backwards; }
 .rewatch-titles .times { position: static; flex: none; font-size: max(0.625rem, 0.6em); }
-
-/* Decade */
-.decades { --size: 1; display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: center; gap: 1cqw; width: 100%; }
-.decades p { font: 400 calc(min((100cqw - 2 * var(--gutter) - var(--gaps) * 1cqw) / (var(--total) * 3.2), 40cqh) * var(--size)) / 1 var(--title-font); letter-spacing: -0.015em; color: #7d6e5f; }
-.decades p[data-peak='true'] { color: var(--light); }
 
 /* Oldest: a silent-film title card */
 .intertitle { max-width: 100%; max-height: 100%; min-width: min(100%, 44cqw); display: grid; align-items: center; justify-items: center; gap: 4cqw; padding: min(8cqh, 3.5rem) min(6cqw, 5rem); border: 2px solid var(--dim); outline: 1px solid var(--dim); outline-offset: -0.625rem; text-align: center; }
@@ -238,7 +227,7 @@
 /* Credits */
 .card-credits { --pad: 0px; display: block; padding-inline: 0; }
 .credits-window { height: 100%; overflow: hidden; mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--seconds) - 1s * var(--slow)) linear calc(0.48s * var(--slow)) both; }
+.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--roll) - 1s * var(--slow)) linear calc(0.48s * var(--slow)) both; }
 .credits h2 { font: 400 min(8cqw, 14cqh, 3.25rem) / 1.1 var(--title-font); margin-bottom: 26cqh; }
 .credits ol { list-style: none; }
 .credit-lines { display: grid; gap: 0.5rem; font: 400 clamp(1.125rem, 1.9cqw, 1.625rem) / 1.25 var(--title-font); }
@@ -259,6 +248,13 @@
 .one-sheet { height: 100%; min-height: 0; aspect-ratio: 9 / 16; background: var(--seat); outline: 1px solid var(--seat); }
 .one-sheet img { display: block; width: 100%; height: 100%; -webkit-touch-callout: default; }
 .summary .title { font-size: min(9cqw, 20cqh); max-width: 5.5em; white-space: normal; text-align: left; }
+/* Out of the layout, in the card's bottom padding. */
+.tmdb-credit { position: absolute; inset: auto 0 calc(0.75rem + env(safe-area-inset-bottom)); margin: 0; display: flex; justify-content: center; align-items: baseline; gap: 0.35em; font-size: 0.75rem; line-height: 1; color: var(--dim); }
+.tmdb-credit img { width: auto; height: 0.5625rem; } /* the height of the capitals beside it */
+/* Where the padding is thin, it sits at the screen's edge. */
+@media (max-aspect-ratio: 1/1), (max-height: 30rem) {
+  .tmdb-credit { bottom: calc(1px + env(safe-area-inset-bottom)); }
+}
 
 /* Tall screens stack what wide ones put side by side. */
 @media (max-aspect-ratio: 1/1) {
@@ -288,8 +284,6 @@
   .top-films[data-posters='true'] .top-film:first-child .poster { width: min(17cqh, 36cqw); }
   .top-quote { font-size: clamp(0.8125rem, 1.8cqh, 1.125rem); }
   .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { width: min(13cqh, 28cqw); }
-  .decades { flex-direction: column; align-items: center; gap: 0; }
-  .decades p { font-size: calc(min((100cqw - 2 * var(--gutter)) / 3.2, 74cqh / var(--total)) * var(--size)); line-height: 1.02; }
   /* A column that never outgrows its row: the poster gives up height first, and the words keep their size. */
   .intertitle { width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: max(1.25rem, min(7cqh, 3.5rem)) 1.75rem; }
   .intertitle > div:last-child { flex: none; width: 100%; }

@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { preload } from './data/images.js'
 import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from './data/posters.js'
 import { clearDiary, loadDiary, loadReviews, saveDiary } from './data/savedDiary.js'
 import { clearFilms, loadFilms, saveFilms } from './data/savedFilms.js'
+import { clearAsked } from './data/savedGuess.js'
 import { clearTypes, loadTypes, saveType } from './data/savedTypes.js'
+import { useDirector } from './data/useDirector.js'
 import { getStats, getYears } from './stats/getStats.js'
 import { settleType } from './stats/settleType.js'
-import StoryPlayer from './story/StoryPlayer.jsx'
+import { getStory, loadStory, reloadOnce, takeReload } from './story/loadStory.js'
 import UploadScreen from './ui/UploadScreen.jsx'
 import YearScreen from './ui/YearScreen.jsx'
 
@@ -55,6 +57,8 @@ export default function App() {
     return () => request.abort()
   }, [stats]) // not `posters`: each batch changes them, and must not start the lookup again
 
+  const directedStats = useDirector(storyStats, stats, checked === stats, posters)
+
   // The list of films and the moviegoer type are settled once per story, so nothing changes while it plays:
   // when the lookup is finished, or when the first card that needs them comes up. A TV show that isn't known
   // by then stays in until the story is started again.
@@ -76,8 +80,36 @@ export default function App() {
     setStory(null)
     setPlaying(true)
   }
+  // The start screen stays until the movie's code is here, so there is never a blank screen between them.
+  const [loading, setLoading] = useState(null) // null | 'waiting' | 'failed'
+  const asked = useRef(false)
+  const start = () => {
+    if (getStory()) return play(year)
+    if (asked.current) return
+    asked.current = true
+    setLoading('waiting')
+    loadStory()
+      .catch(loadStory)
+      .then(
+        () => {
+          setLoading(null)
+          play(year)
+        },
+        () => {
+          // Never reloads away a diary that couldn't be saved.
+          if (!(loadDiary() && reloadOnce())) setLoading('failed')
+        },
+      )
+      .finally(() => (asked.current = false))
+  }
+  // Fetched quietly once the first page has shown. A failure here waits for the button.
+  useEffect(() => {
+    if (takeReload() && entries) start()
+    else loadStory().catch(() => {})
+  }, [])
   const open = (diary, found) => {
     clearTypes() // a new diary starts afresh
+    clearAsked()
     setEntries(diary)
     setReviews(found)
     setYear(getYears(diary)[0])
@@ -87,6 +119,7 @@ export default function App() {
     clearDiary()
     clearFilms()
     clearTypes()
+    clearAsked()
     setPosters({})
     setReviews([])
     setStory(null)
@@ -94,18 +127,19 @@ export default function App() {
     setEntries(null)
   }
 
+  const StoryPlayer = getStory() // here whenever `playing` is true
   let screen
   if (!entries) {
     screen = <UploadScreen onEntries={open} />
   } else if (!playing) {
-    screen = <YearScreen onStart={() => play(year)} />
+    screen = <YearScreen onStart={start} loading={loading} />
   } else {
     screen = (
       <StoryPlayer
         key={year}
         year={year}
         otherYears={getYears(entries).filter((other) => other !== year)}
-        stats={storyStats}
+        stats={directedStats}
         onSettle={settle}
         onYear={play}
         onForget={forget}

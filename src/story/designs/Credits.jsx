@@ -4,11 +4,15 @@ import { isLoaded } from '../../data/images.js'
 import { filmKey } from '../../data/parseDiary.js'
 import { getCardText } from '../cardText.js'
 import { monthName } from '../format.js'
+import { SLOW } from '../pace.js'
 import { getShown } from './charts.jsx'
 
 const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 
 const MOST_LINES = 40 // up to this many films, each title gets a line of its own
+
+/** How long the roll takes, before SLOW: longer for a longer year, up to a limit, and time to read a short list. */
+export const getRollSeconds = (films) => Math.max(8, Math.min(45, Math.round(7 + films * 0.42)) / 2.5)
 
 /** [{ month, films }] for the months with films, both in the order watched. */
 export function groupByMonth(credits) {
@@ -46,7 +50,7 @@ export default function Credits({ stats }) {
   return (
     // Without motion this is an ordinary list to scroll, so it has to take focus.
     <div className="credits-window" tabIndex={0} role="region" aria-label={title}>
-      <div className="credits">
+      <div className="credits" style={{ '--roll': `${getRollSeconds(credits.length) * SLOW}s` }}>
         <h2>{title}</h2>
         {months.map(({ month, films, posters }) => (
           <section key={month}>

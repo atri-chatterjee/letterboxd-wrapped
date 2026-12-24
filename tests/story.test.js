@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { parseUpload } from '../src/data/parseExport.js'
 import { getStats, getYears } from '../src/stats/getStats.js'
-import { getCards } from '../src/story/cards.js'
-import { SLOW } from '../src/story/pace.js'
+import { answersShownBy, cardKey, getCards, keepReached, passedKinds, placeGuess } from '../src/story/cards.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getFrames, getShown, getStripLength, getWall } from '../src/story/designs/charts.jsx'
-import { getGrid } from '../src/story/designs/Genres.jsx'
 import { getRewatchWall, getTileTitle } from '../src/story/designs/films.jsx'
-import { getCreditMonths, groupByMonth } from '../src/story/designs/Credits.jsx'
+import { getCreditMonths, getRollSeconds, groupByMonth } from '../src/story/designs/Credits.jsx'
 import { DESIGNS } from '../src/story/designs/index.js'
 import { getWeekPosters } from '../src/story/designs/Weekday.jsx'
 import { getWeek } from '../src/story/designs/week.js'
@@ -34,39 +32,10 @@ describe('getCards', () => {
   })
   it('skips release-year cards when no years are known', () => {
     const cards = ids([['2026-01-01', 'A', ''], ['2026-01-02', 'B', '']])
-    expect(cards).not.toContain('decade')
     expect(cards).not.toContain('oldest')
   })
-  it('has a genre card for three genres, or while they are being looked up', () => {
-    const stats = getStats(diary(['A', 'B', 'C'].map((t, i) => [`2026-0${i + 1}-01`, t, '2020', '4'])), 2026)
-    const has = (more) => getCards({ ...stats, ...more }).some(({ id }) => id === 'genres')
-    expect(has({})).toBe(false) // no lookup
-    expect(has({ genreFilms: [], genresPending: true })).toBe(true)
-    expect(has({ genreFilms: Array(2), genresPending: false })).toBe(false)
-    expect(has({ genreFilms: Array(3), genresPending: false })).toBe(true)
-  })
-  it('fits the genres in the box, with room for words', () => {
-    for (const [width, height] of [[350, 560], [280, 380], [760, 230], [1300, 600]]) {
-      for (const count of [3, 8, 19]) {
-        const { columns, gap, poster, genre, title, lines } = getGrid(count, width, height)
-        const rows = Math.ceil(count / columns)
-        expect(poster * rows + gap * (rows - 1)).toBeLessThanOrEqual(height + 0.01)
-        expect((poster / 1.5 + gap + 88) * columns + gap * (columns - 1)).toBeLessThanOrEqual(width + 0.01)
-        expect(1.2 * (genre + title * lines)).toBeLessThanOrEqual(poster)
-      }
-    }
-  })
-  it('auto-advances every card except the last', () => {
-    const cards = getCards(getStats(getSampleEntries(), 2025))
-    expect(cards.at(-1)).toEqual({ id: 'summary', seconds: null })
-    expect(cards.slice(0, -1).every((card) => card.seconds > 0)).toBe(true)
-  })
-  it('gives every card but the credits 4.7 or 5.8 seconds', () => {
-    const cards = getCards(getStats(getSampleEntries(), 2025)).filter(({ id }) => id !== 'credits' && id !== 'summary')
-    const lasting = (seconds) => cards.filter((card) => card.seconds === seconds).map(({ id }) => id)
-    expect(lasting(4 * SLOW)).toEqual(['opening', 'busiest-month', 'weekday', 'streak', 'decade', 'oldest'])
-    expect(lasting(5 * SLOW)).toEqual(['total', 'ratings', 'top-films', 'rewatches', 'type', 'first-last'])
-    expect(SLOW).toBeCloseTo(7 / 6)
+  it('gives no card a time limit', () => {
+    for (const card of getCards(getStats(getSampleEntries(), 2025))) expect(Object.keys(card)).toEqual(['id'])
   })
 })
 
@@ -112,7 +81,7 @@ describe('a full year', () => {
     const entries = getSampleEntries()
     expect(getYears(entries)).toEqual([2025, 2024])
     const stats = getStats(entries, 2025)
-    expect(getCards(stats)).toHaveLength(14)
+    expect(getCards(stats)).toHaveLength(13)
     expect(stats.rewatches.mostRewatched).toMatchObject({ title: 'Moonstruck', views: 3 })
   })
 })
@@ -142,13 +111,13 @@ describe('year in reviews card', () => {
   })
   it('uses the singular for one review and does not repeat its length', () => {
     const text = getCardText('year-reviews', stats([['B', 'Fine.']]))
-    expect(text).toMatchObject({ title: 'You wrote 1 review', total: '1 word', reviews: [{ length: null, quote: 'Fine.' }] })
+    expect(text).toMatchObject({ title: 'You wrote 1 review', reviews: [{ length: null, quote: 'Fine.' }] })
   })
   it('counts many reviews and quotes the shortest, then the longest', () => {
     const value = stats([['B', words(1200)], ['C', 'Short one.']])
     expect(shown(value)).toContain('year-reviews')
     const text = getCardText('year-reviews', value)
-    expect(text).toMatchObject({ title: 'You wrote 2 reviews', total: '1,202 words' })
+    expect(text).toMatchObject({ title: 'You wrote 2 reviews' })
     expect(text.reviews).toMatchObject([
       { length: 'Shortest, 2 words', film: { title: 'C' }, quote: 'Short one.' },
       { length: 'Longest, 1,200 words', film: { title: 'B' } },
@@ -167,9 +136,55 @@ describe('year in reviews card', () => {
   })
 })
 
+describe('cards reached in a playing story', () => {
+  const list = (...ids) => ids.map((id) => ({ id }))
+  const ids = (cards) => cards.map(cardKey)
+  const asking = (ask) => ({ id: 'guess', ask })
+
+  it('keep their places while the guess card moves ahead', () => {
+    const before = [...list('opening', 'ratings'), asking('first'), ...list('first-last')]
+    const now = [...list('opening', 'ratings'), asking('hot-take'), ...list('hot-take', 'first-last', 'summary')]
+    expect(ids(keepReached(before, 2, now))).toEqual(['opening', 'ratings', 'guess hot-take', 'hot-take', 'first-last', 'summary'])
+    expect(ids(keepReached([], 0, list('opening', 'total')))).toEqual(['opening', 'total'])
+  })
+
+  it('never add a second guess card once one has been reached', () => {
+    const before = [...list('opening'), asking('hot-take'), ...list('hot-take', 'top-films')]
+    const now = [...list('opening', 'hot-take'), asking('first'), ...list('top-films', 'summary')]
+    expect(ids(keepReached(before, 3, now))).toEqual(['opening', 'guess hot-take', 'hot-take', 'top-films', 'summary'])
+  })
+
+  it('know which cards give an answer away', () => {
+    expect(['hot-take', 'director', 'top-films', 'summary', 'first-last', 'credits', 'total'].map(answersShownBy))
+      .toEqual([['hot-take'], ['director'], [], [], ['first'], ['first'], []])
+  })
+
+  it('rule out a question once its answer has been reached', () => {
+    expect(passedKinds(list('opening', 'streak'))).toEqual([])
+    // A question without a slide of its own is too late once the story is where it would go.
+    expect(passedKinds(list('opening', 'ratings'))).toEqual(['date'])
+    expect(passedKinds(list('opening', 'ratings', 'hot-take', 'top-films'))).toEqual(['hot-take', 'date', 'lowest'])
+    expect(passedKinds(list('opening'))).toEqual([])
+  })
+
+  it('put the one guess card where its question goes', () => {
+    const cards = list('opening', 'streak', 'ratings', 'hot-take', 'top-films', 'director', 'first-last')
+    const at = (ask) => { const placed = ids(placeGuess(cards, ask)); return placed[placed.indexOf(`guess ${ask}`) + 1] }
+    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['hot-take', 'ratings', 'director', 'hot-take', 'first-last'])
+    expect(ids(placeGuess(placeGuess(cards, 'date'), 'first')).filter((id) => id.startsWith('guess'))).toEqual(['guess first'])
+    expect(ids(placeGuess(cards, null))).toEqual(ids(cards))
+    // Without the slide that answers it, there is nothing to guess ahead of; the lowest rated needs no slide.
+    const bare = list('opening', 'top-films', 'first-last')
+    expect(ids(placeGuess(bare, 'hot-take'))).toEqual(ids(bare))
+    expect(ids(placeGuess(bare, 'lowest'))).toEqual(['opening', 'guess lowest', 'top-films', 'first-last'])
+  })
+})
+
 describe('card designs', () => {
   it('has a design for every card', () => {
-    const cards = getCards({ ...getStats(getSampleEntries(), 2025), genreFilms: Array(3), reviews: { count: 1, ofTopFilm: {} } })
+    // With a poster for every film, so the guess card can be asked.
+    const posters = Object.fromEntries(getSampleEntries().map(({ filmKey }) => [filmKey, { poster: `${filmKey}.jpg`, genres: [] }]))
+    const cards = getCards({ ...withPosters(getStats(getSampleEntries(), 2025), posters), hotTake: {}, director: {}, reviews: { count: 1, ofTopFilm: {} } })
     expect(cards.map(({ id }) => id).filter((id) => !DESIGNS[id])).toEqual([])
     expect(cards).toHaveLength(Object.keys(DESIGNS).length)
   })
@@ -276,14 +291,8 @@ describe('card designs', () => {
     expect(days).toEqual([['Sunday'], [], [], [], [], [], ['Twice', 'Twice']])
     expect(stats.weekdays[6]).toBe(4)
   })
-  it('gives long credits more time, from 9.3 seconds up to a limit', () => {
-    const seconds = (count) => getCards(getStats(diary(Array.from({ length: count }, (_, i) => ['2026-01-01', `F${i}`])), 2026)).find((card) => card.id === 'credits').seconds
-    expect(seconds(1)).toBeCloseTo(9.33)
-    expect(seconds(10)).toBeCloseTo(9.33)
-    expect(seconds(50)).toBeCloseTo(13.07)
-    expect(seconds(71)).toBeCloseTo(17.27)
-    expect(seconds(110)).toBe(21)
-    expect(seconds(2000)).toBe(21)
+  it('rolls long credits for longer, from 8 seconds up to a limit', () => {
+    expect([1, 10, 50, 71, 110, 2000].map((count) => Number(getRollSeconds(count).toFixed(1)))).toEqual([8, 8, 11.2, 14.8, 18, 18])
   })
   it('shows each month as the posters that have loaded, once per viewing', () => {
     const rows = [['2026-01-01', 'A'], ['2026-01-02', 'B'], ['2026-01-03', 'A'], ['2026-02-01', 'C']]

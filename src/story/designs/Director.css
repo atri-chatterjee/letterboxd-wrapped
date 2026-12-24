@@ -1,0 +1,46 @@
+/* A portrait, the name on a cinema sign and a strip of film. Upright: stacked. Wide: the portrait on the left. */
+.card-director { container-type: size; --pad: clamp(0.25rem, 1.5dvh, 2rem); gap: clamp(0.5rem, 2dvh, 1.5rem); }
+.director { --columns: 4; --photo: min(30cqh, 50cqw); width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; text-align: center; }
+.director:is([data-films='5'], [data-films='6'], [data-films='9']) { --columns: 3; }
+.director:is([data-films='10'], [data-films='11'], [data-films='12']) { --columns: 6; }
+.director[data-films='1'] { --columns: 1; }
+.director[data-films='2'] { --columns: 2; }
+.director[data-films='3'] { --columns: 3; }
+.director-kicker { flex: none; margin: 0; font: 400 clamp(1.125rem, 3.8cqh, 2rem) / 1.2 var(--title-font); }
+.director-photo { flex: none; height: var(--photo); aspect-ratio: 2 / 3; object-fit: cover; background: var(--seat); border: 4px solid var(--light); outline: 4px solid #000; }
+.director-marquee { flex: none; box-sizing: border-box; max-width: 100%; min-width: min(100%, 16rem); margin: 0; padding: 1.2cqh 1rem; border: 6px dotted #e8c36a; border-radius: 8px; box-shadow: inset 0 0 0 4px #9e1b1b; background: #221a16; font: 400 clamp(1.375rem, min(7.5cqw, 5cqh), 4.25rem) / 1.15 var(--title-font); text-wrap: balance; overflow-wrap: anywhere; }
+/* The strip has what the rest leaves, so a long name makes the posters smaller instead of pushing them out. */
+.director-film { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; container: director-film / size; }
+/* Posters are as large as that room allows, for however many rows. 2.5rem is the strip's own edges. */
+.director-strip { --rows: 1; --poster: min((100cqw - 2rem) / var(--columns) - 0.5rem, (100cqh - 2.5rem - (var(--rows) - 1) * 0.5rem) / var(--rows) / 1.5, 9rem); flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; box-sizing: content-box; width: calc(var(--columns) * (var(--poster) + 0.5rem) - 0.5rem); margin: 0; padding: 0.75rem 0.5rem; list-style: none; background: #000; border-block: 4px dashed #5b4b40; }
+.director:is([data-films='5'], [data-films='6'], [data-films='7'], [data-films='8'], [data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --rows: 2; }
+.director[data-films='9'] .director-strip { --rows: 3; }
+.director-strip .poster { display: grid; width: var(--poster); }
+.director-strip .focus-in, .director-photo.focus-in, .director-marquee.focus-in { animation-delay: calc(var(--at, 0s) / var(--pace)); }
+.director-photo.focus-in { --at: 0.3s; }
+.director-marquee.focus-in { --at: 0.6s; }
+
+@media (min-aspect-ratio: 1/1) {
+  .director { display: grid; grid-template-columns: auto minmax(0, 48rem); grid-template-rows: auto auto minmax(0, 1fr); justify-content: center; justify-items: center; column-gap: 4cqw; row-gap: 3cqh; }
+  .director-photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; height: min(80cqh, 39cqw); }
+  .director-kicker, .director-marquee, .director-film { grid-column: 2; }
+  .director-film { align-self: stretch; }
+  .director-kicker { font-size: clamp(1.125rem, 5cqh, 2rem); }
+  .director-marquee { font-size: clamp(1.5rem, min(5cqw, 11cqh), 4.25rem); }
+  .director-strip { --poster: min((100cqw - 2rem) / var(--columns) - 0.5rem, (100cqh - 2.5rem - (var(--rows) - 1) * 0.5rem) / var(--rows) / 1.5, 11rem); }
+}
+
+.director-marquee[data-long='true'] { font-size: clamp(1.125rem, min(5.5cqw, 4cqh), 3rem); }
+
+/* Too little room for two rows of up to six: one row makes them larger. */
+@container director-film (max-height: 209px) {
+  .director:is([data-films='5']) .director-strip { --columns: 5; --rows: 1; }
+  .director:is([data-films='6']) .director-strip { --columns: 6; --rows: 1; }
+}
+/* A phone on its side has the width to put up to twelve in one row. */
+@media (min-aspect-ratio: 1/1) {
+  @container director-film (max-height: 209px) {
+    .director:is([data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --columns: 12; --rows: 1; gap: 0.25rem; width: auto; flex-wrap: nowrap; }
+    .director:is([data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --poster: min(100cqw / 12 - 0.4rem, (100cqh - 2.5rem) / 1.5); }
+  }
+}

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { describeSummary, getSummary } from '../summary.js'
 import { getCardText } from '../cardText.js'
 import Title from '../../ui/Title.jsx'
+import tmdbLogo from '../../ui/tmdb.svg'
 
 /** The image itself, so what is on screen is exactly what gets saved. */
 export default function Summary({ stats, image, actions }) {
@@ -24,6 +25,7 @@ export default function Summary({ stats, image, actions }) {
         <Title className="focus-in">{title}</Title>
         {actions}
       </div>
+      <p className="tmdb-credit">Powered by <img src={tmdbLogo} alt="TMDB" width="273" height="36" draggable={false} /></p>
     </div>
   )
 }

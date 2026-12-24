@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { getCards, hasGenres } from './cards.js'
+import { answersShownBy, cardKey, getCards, getUnready, keepReached, passedKinds, placeGuess } from './cards.js'
 import { preload } from '../data/images.js'
+import { loadAsked, saveAsked } from '../data/savedGuess.js'
+import { chooseGuess, getGuess, stillHolds } from './guess.js'
 import { getPeep } from './peeps.js'
 import Countdown from './Countdown.jsx'
 import IconButton from './IconButton.jsx'
@@ -12,9 +14,19 @@ import './designs/designs.css'
 import { saveImage } from './summaryImage.js'
 import { COUNTDOWN, usePlayback } from './usePlayback.js'
 import { useSummaryImage } from './useSummaryImage.js'
+import { usePhone, useSwipe } from './useSwipe.js'
 
 // Every story begins with these. The opening shows only the year, so it can play before the films are known.
-const FIRST_CARDS = [{ id: 'opening', seconds: 4 }, { id: 'total', seconds: 5 }]
+const FIRST_CARDS = [{ id: 'opening' }, { id: 'total' }]
+
+// How a card comes and goes. With a `step`, on a phone, the two move together like one page, `rest` px of
+// the way being left after the finger; without one they fade.
+const SLIDE = { duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }
+const CARD_MOVES = {
+  from: ({ step, rest }) => (step ? { opacity: 1, y: step * rest } : { opacity: 0, y: 0 }),
+  here: ({ step, fadeIn }) => ({ opacity: 1, y: 0, transition: step ? SLIDE : fadeIn }),
+  gone: ({ step, rest, fadeOut }) => (step ? { y: -step * rest, transition: SLIDE } : { opacity: 0, transition: fadeOut }),
+}
 
 /**
  * One year's story; give each year its own `key`, so nothing carries over from the last one.
@@ -24,99 +36,167 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
   // Settled together with the films, so the progress bar never changes once it shows.
   const [settledCards, setSettledCards] = useState(null)
   if (stats && !settledCards) setSettledCards(getCards(stats))
-  const cards = settledCards ?? FIRST_CARDS
+  // How far the story has got: cards up to there keep their places (see keepReached).
+  const reached = useRef({ cards: [], count: 0 })
+  // The questions whose answer has been on screen. It only grows, until the story is played again.
+  const seen = useRef(new Set())
+  // The guess card's choices are taken as it opens, and stay. From then on it is the one question of this
+  // play, so going back asks it again. Playing again asks the next one.
+  const [last, setLast] = useState(loadAsked) // as it was when this play began
+  const [opened, setOpened] = useState(null) // { run, ask, guess }
+  // Only the guess card is still open to change: a question that can't be asked yet gives way to another.
+  const before = reached.current.cards.slice(0, reached.current.count)
+  const passed = [...passedKinds(before), ...seen.current]
+  const listed = settledCards ? placeGuess(settledCards, opened?.ask ?? chooseGuess(stats, passed, last.kind)) : FIRST_CARDS
+  const cards = keepReached(reached.current.cards, reached.current.count, listed)
   // Fetched as soon as the type is settled, so it's there when its slide comes up.
   const peep = getPeep(stats?.moviegoerType)
   useEffect(() => {
     if (peep) preload(peep, () => {})
   }, [peep])
-  // The genre card is passed over if its films still aren't known when it's due.
-  const skipped = !stats || hasGenres(stats) ? null : cards.findIndex(({ id }) => id === 'genres')
   const reducedMotion = useReducedMotion()
   // Closing goes to the summary. The films are settled in the same update, so its place among the cards is known.
   const close = (finish) => {
     onSettle()
     finish()
   }
-  const { index, run, go, restart, finish, paused, togglePaused, running, onPointerDown } =
-    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, skipped)
+  // A card whose lookup still isn't in is passed over when it's due.
+  const getSkipped = () => (stats ? getUnready(cards, stats, opened?.ask, seen.current) : null)
+  const { index, run, stepped, go, begin, restart, finish, onClick } =
+    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped)
+  useLayoutEffect(() => {
+    reached.current = { cards, count: index + 1 }
+    for (const ask of answersShownBy(cards[index]?.id)) seen.current.add(ask)
+  })
   // Before anything is painted, so a card never shows without its films.
   useLayoutEffect(() => {
     if (index > 0 && !stats) onSettle()
   }, [index, stats])
+  const guessing = cards[index]?.id === 'guess'
+  if (guessing && opened?.run !== run) {
+    const { ask } = cards[index]
+    const same = opened?.ask === ask && opened.guess && stillHolds(stats, opened.guess)
+    const guess = same ? opened.guess : getGuess(stats, ask, last.date)
+    setOpened({ run, ask: guess ? ask : opened?.ask, guess })
+  }
+  // Only a question that has been on screen counts as asked.
+  const asked = guessing && opened?.run === run ? opened.guess : null
+  useEffect(() => {
+    if (asked) saveAsked(asked)
+  }, [asked])
+  // A poster can fail just as the card opens. Then there is nothing to ask.
+  const missed = guessing && opened?.run === run && !opened.guess
+  useEffect(() => {
+    if (missed) go(1)
+  }, [missed])
   const seconds = (duration) => ({ duration: reducedMotion ? 0 : duration / FADE_PACE })
+  const phone = usePhone()
+  const root = useRef(null)
+  const released = useRef(0) // how far the finger had already taken the card
+  const [arrived, setArrived] = useState(null) // the `run` whose card has finished sliding in
+  // While two cards are on screen, the one leaving is for the eyes only.
+  useLayoutEffect(() => {
+    const cards = [...root.current.querySelectorAll('.card')]
+    cards.forEach((card, i) => { card.inert = i < cards.length - 1 })
+  }, [run])
+  useSwipe(root, phone, (step, moved) => {
+    if (step > 0 ? index === cards.length - 1 : index <= 0) return false
+    released.current = moved
+    go(step)
+    return true
+  })
+  const press = (step) => {
+    released.current = 0
+    go(step)
+  }
+  const slide = phone && !reducedMotion ? stepped : 0
+  const moves = { step: slide, rest: window.innerHeight - released.current, fadeIn: seconds(0.4), fadeOut: seconds(0.25) }
   const counting = index === COUNTDOWN
   const card = cards[index]
-  const timing = { '--seconds': `${card?.seconds ?? 0}s`, '--pace': PACE, '--slow': SLOW }
+  const timing = { '--pace': PACE, '--slow': SLOW }
   const isLast = index === cards.length - 1
-  // Without motion the credits are a list to scroll, so they wait for the viewer too.
-  const waits = isLast || (reducedMotion && card?.id === 'credits')
   const image = useSummaryImage(stats, stats !== null && index >= cards.length - 2) // ready by the last card
   const actions = isLast && (
     <SummaryActions
       image={image}
       years={otherYears}
       onSave={() => saveImage(image)}
-      onRestart={restart}
+      onRestart={() => {
+        // A new play: nothing is reached or seen yet, and the next question takes its turn.
+        seen.current.clear()
+        reached.current = { cards: [], count: 0 }
+        setOpened(null)
+        setLast(loadAsked())
+        restart()
+      }}
       onYear={onYear}
       onForget={onForget}
     />
   )
-  const Design = card && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
+  const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
 
   return (
     <div
+      ref={root}
       className="story"
+      data-swipe={phone || undefined}
       data-card={card?.id}
-      data-running={running}
       style={timing}
-      onPointerDown={onPointerDown}
+      // A missed tap on a poster must not turn the page, so the guess slide has no click areas.
+      onClick={phone || card?.id === 'guess' ? undefined : onClick}
       onContextMenu={(event) => {
         if (event.target.tagName !== 'IMG' || !isLast) event.preventDefault() // the summary can be saved this way too
       }}
     >
       <header className="bar story-top">
         <div className="progress" data-settled={stats !== null} role="img" aria-label={counting || !stats ? 'Starting' : `Card ${index + 1} of ${cards.length}`}>
-          {cards.map(({ id }, i) => (
-            <span key={id} className="segment">
-              {i === index && !waits ? (
-                // This fill is the timer: when it finishes, the story moves on.
-                <span key={run} className="fill fill-running" onAnimationEnd={() => go(1)} />
-              ) : (
-                <span className="fill" data-full={i <= index} />
-              )}
+          {cards.map((card, i) => (
+            <span key={cardKey(card)} className="segment">
+              <span className="fill" data-full={i <= index} data-current={i === index && !isLast} />
             </span>
           ))}
         </div>
         <div className="story-controls">
           {/* The summary has nowhere to close to. Hidden rather than removed, so nothing moves. */}
           <IconButton label="Close" edge="left" onClick={() => close(finish)} style={{ visibility: isLast ? 'hidden' : undefined }} />
-          {!waits && (
-            <IconButton label={paused ? 'Play' : 'Pause'} edge="right" onClick={togglePaused} />
-          )}
         </div>
       </header>
 
       <main className="picture" aria-live={card?.id === 'credits' ? 'off' : 'polite'} aria-atomic={!isLast}>
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode={slide ? 'sync' : 'wait'} custom={moves}>
           <motion.section
-            key={index}
+            key={run} // a new one at every move, so going back quickly never finds the old one still there
             className={`card card-${card?.id ?? 'countdown'}`}
             style={timing} // its own copy, so the zoom doesn't jump while fading out
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: seconds(0.4) }}
-            exit={{ opacity: 0, transition: seconds(0.25) }}
+            custom={moves}
+            variants={CARD_MOVES}
+            initial="from"
+            animate="here"
+            exit="gone"
+            // Its animations wait until it has arrived.
+            data-settling={slide && arrived !== run ? '' : undefined}
+            onAnimationComplete={(name) => { if (name === 'here') setArrived(run) }}
           >
-            {counting ? <Countdown onDone={() => go(1)} /> : Design && <Design stats={stats ?? { year }} image={image} actions={actions} />}
+            {counting ? <Countdown onDone={begin} /> : Design && <Design stats={stats ?? { year }} image={image} actions={actions} guess={opened?.guess} />}
           </motion.section>
         </AnimatePresence>
       </main>
 
-      {/* The last card brings its own buttons. */}
-      {!isLast && (
+      {phone ? (
+        // Swiping does this too. The first slide says so, and has nothing to go back to.
+        <footer className="bar story-bottom swipe-bar" data-last={isLast || undefined}>
+          {index > 0 && <IconButton label="Previous slide" onClick={() => press(-1)} />}
+          {!isLast && (
+            <span className="swipe-next" data-hint={card?.id === 'opening' || undefined}>
+              {card?.id === 'opening' && <span className="swipe-words" aria-hidden="true">Swipe up</span>}
+              <IconButton label="Next slide" onClick={() => press(1)} />
+            </span>
+          )}
+        </footer>
+      ) : !isLast && ( // the last card brings its own buttons
         <footer className="bar story-bottom">
           <IconButton label="Previous" edge="left" className="step-button" onClick={() => go(-1)} disabled={index <= 0} />
-          <IconButton label="Next" edge="right" className="step-button" onClick={() => go(1)} />
+          <IconButton label="Next" edge="right" className={card?.id === 'opening' ? 'step-button nudge' : 'step-button'} onClick={() => go(1)} />
         </footer>
       )}
     </div>

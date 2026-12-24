@@ -5,7 +5,7 @@
 /* The carpet runs from just behind the star's feet to the bottom of the screen. */
 .stage::before { content: ''; position: absolute; top: calc(100% - var(--floor) - 5cqh); left: 50%; translate: -50%; width: min(100vw, 120cqh); height: 100cqh; background: linear-gradient(#6e1212, var(--velvet) 30%, #7f1313); clip-path: polygon(34% 0, 66% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); }
 
-.star { position: absolute; left: 14%; bottom: var(--floor); width: 72%; height: calc(100% - var(--floor)); object-fit: contain; object-position: bottom; filter: drop-shadow(2px 0 var(--light)) drop-shadow(-2px 0 var(--light)) drop-shadow(0 2px var(--light)) drop-shadow(0 -2px var(--light)); animation: turn calc(var(--seconds) * 0.9) cubic-bezier(0.35, 0, 0.35, 1) both; }
+.star { position: absolute; left: 14%; bottom: var(--floor); width: 72%; height: calc(100% - var(--floor)); object-fit: contain; object-position: bottom; filter: drop-shadow(2px 0 var(--light)) drop-shadow(-2px 0 var(--light)) drop-shadow(0 2px var(--light)) drop-shadow(0 -2px var(--light)); animation: turn calc(4.5s * var(--slow)) cubic-bezier(0.35, 0, 0.35, 1) infinite; }
 @keyframes turn { from { transform: rotateY(0deg); } to { transform: rotateY(720deg); } }
 
 /* A soft shadow under the feet; a bust stands on a low podium. */
@@ -40,6 +40,4 @@
 .flash { position: absolute; left: 80%; top: 21.5%; width: clamp(2rem, 7cqh, 3.5rem); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(255 244 214 / 0.55) 35%, transparent); opacity: 0; animation: flash calc(5.8s * var(--slow)) linear infinite; }
 @keyframes flash { 0% { opacity: 0; } 1% { opacity: 1; } 4.5%, 100% { opacity: 0; } }
 
-[data-running='false'] .star { animation-play-state: paused; }
-[data-running='false'] .flash { animation-play-state: paused; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .star { animation: none; } .flash { display: none; } }

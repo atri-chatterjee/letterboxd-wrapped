@@ -186,6 +186,29 @@ describe('createFilmFinder', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('drops the oldest answers past its limit, but never a lookup still running', async () => {
+    const asked = []
+    let release
+    const held = new Promise((resolve) => { release = resolve })
+    const find = createFilmFinder({ apiKey: KEY, maxSaved: 2, perSecond: Infinity, fetch: async (url) => {
+      const title = new URL(url).searchParams.get('query')
+      asked.push(title)
+      if (title === 'Slow') await held
+      return { ok: true, json: async () => ({ results: [movie(title, 2000)] }) }
+    } })
+    const ask = (title) => find({ title, year: 2000 })
+    const times = (title) => asked.filter((one) => one === title).length
+
+    const slow = ask('Slow') // the oldest of all
+    for (const title of ['A', 'B', 'C']) await ask(title)
+    const again = ask('Slow')
+    await ask('C') // still kept
+    await ask('A') // was dropped
+    expect(['Slow', 'A', 'B', 'C'].map(times)).toEqual([1, 2, 1, 1])
+    release()
+    expect(await again).toBe(await slow)
+  })
+
   it('starts at most so many requests a second, and has at most so many open', async () => {
     let running = 0
     let most = 0
@@ -451,15 +474,11 @@ describe('posters in stats', () => {
     expect(stats).toEqual(before)
   })
 
-  it('fills genres from the films known so far, and says when more may follow', () => {
+  it('says whether a rated film is still unanswered', () => {
     const stats = getStats(diary([['2026-01-01', 'A', '2020', '5'], ['2026-01-02', 'B', '2020', '4'], ['2026-01-03', 'C']]), 2026)
-    const a = { poster: 'a.jpg', genres: ['Drama', 'War'] }
-    const some = withPosters(stats, { 'a|2020': a })
-    expect(some.genresPending).toBe(true)
-    expect(some.genreFilms).toMatchObject([{ genre: 'Drama', film: { title: 'A', poster: 'a.jpg' } }])
-    const all = withPosters(stats, { 'a|2020': a, 'b|2020': { poster: 'b.jpg', genres: ['Drama'] } })
-    expect(all.genresPending).toBe(false) // C isn't rated, so it doesn't matter
-    expect(all.genreFilms.map(({ genre, film }) => [genre, film.title])).toEqual([['War', 'A'], ['Drama', 'B']])
+    expect(withPosters(stats, { 'a|2020': poster('a.jpg') }).ratedPending).toBe(true)
+    // C isn't rated, so it doesn't matter, and a failed lookup counts as answered.
+    expect(withPosters(stats, { 'a|2020': poster('a.jpg'), 'b|2020': null }).ratedPending).toBe(false)
   })
 
   it('replaces releases without a poster by the next best', () => {
@@ -481,16 +500,6 @@ describe('posters in stats', () => {
     // A year with only two keeps its posters: the summary shows them.
     const two = withPosters(getStats(diary(rows.slice(0, 2)), 2026), all).topReleases
     expect(two.map((film) => film.poster)).toEqual(['F1.jpg', 'F0.jpg'])
-  })
-
-  it('leaves films without a poster off the genre card, and genres with only such films', () => {
-    const stats = getStats(diary([['2026-01-01', 'A', '2020', '5'], ['2026-01-02', 'B', '2020', '4'], ['2026-01-03', 'C', '2020', '3']]), 2026)
-    const { genreFilms } = withPosters(stats, {
-      'a|2020': { poster: null, genres: ['Drama', 'War'] },
-      'b|2020': { poster: 'b.jpg', genres: ['Drama'] },
-      'c|2020': { poster: null, genres: ['Crime'] },
-    })
-    expect(genreFilms.map(({ genre, film }) => [genre, film.title])).toEqual([['Drama', 'B']])
   })
 
   it('gives every rewatched film a poster', () => {

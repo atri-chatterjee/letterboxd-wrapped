@@ -125,24 +125,16 @@ describe('rewatches', () => {
 })
 
 describe('release years', () => {
-  it('counts decades by unique film, skipping missing years', () => {
-    const s = stats([
-      ['2026-01-01', 'A', '1994'], ['2026-01-02', 'A', '1994'], ['2026-01-03', 'B', '1999'],
-      ['2026-01-04', 'C', '2003'], ['2026-01-05', 'D', ''],
-    ])
-    expect(s.decades).toEqual([{ decade: 1990, count: 2 }, { decade: 2000, count: 1 }])
-    expect(s.favoriteDecade.decade).toBe(1990)
+  it('takes the oldest film by release year, skipping missing years', () => {
+    const s = stats([['2026-01-01', 'A', '1994'], ['2026-01-02', 'B', '1999'], ['2026-01-03', 'C', '']])
     expect(s.oldestFilm.title).toBe('A')
-  })
-  it('gives a tied decade to the more recent one', () => {
-    expect(stats([['2026-01-01', 'A', '1994'], ['2026-01-02', 'B', '2003']]).favoriteDecade.decade).toBe(2000)
   })
 })
 
 describe('empty year', () => {
   it('returns empty values instead of failing', () => {
     expect(stats([['2025-01-01', 'A']])).toMatchObject({
-      totalEntries: 0, busiestMonth: null, favoriteWeekday: null, rankedFilms: [], favoriteDecade: null,
+      totalEntries: 0, busiestMonth: null, favoriteWeekday: null, rankedFilms: [],
       oldestFilm: null, firstFilm: null, lastFilm: null, moviegoerType: null,
       longestStreak: { length: 0 }, ratings: { average: null },
     })

@@ -78,8 +78,13 @@ export async function expectedCards(file, { year = 2025, lookup = 'ok' } = {}) {
 }
 
 export const story = (page) => page.locator('.story')
-export const onCard = (page, id, options) => expect(story(page)).toHaveAttribute('data-card', id, options)
-export const button = (page, name) => page.getByRole('button', { name, exact: true })
+export async function onCard(page, id, options) {
+  await expect(story(page)).toHaveAttribute('data-card', id, options)
+  // On a phone the slide before is still leaving for a moment.
+  await expect(page.locator('.card')).toHaveCount(1)
+}
+// On phones the story's arrows are called "Next slide" and "Previous slide".
+export const button = (page, name) => page.getByRole('button', /^(Next|Previous)$/.test(name) ? { name: new RegExp(`^${name}( slide)?$`) } : { name, exact: true })
 
 export async function importZip(page, options) {
   const file = await makeZip(options)

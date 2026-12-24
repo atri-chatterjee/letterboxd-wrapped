@@ -26,6 +26,7 @@ const saveStep = (hasFile) => {
 }
 
 const ERRORS = {
+  'too-big': 'That file is too big to be a Letterboxd export.',
   'not-a-zip': "That file couldn't be opened as a ZIP. Choose the export you downloaded from Letterboxd.",
   'no-diary': "There's no diary.csv in that ZIP. Export your data from Letterboxd again and choose the new file.",
   'bad-columns': "That CSV isn't a Letterboxd diary. Choose diary.csv from your export.",

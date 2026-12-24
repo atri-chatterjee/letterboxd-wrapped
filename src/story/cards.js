@@ -1,38 +1,80 @@
-import { SLOW } from './pace.js'
-
-// The credits take longer for a longer year, up to a limit. A short list still gets 8 seconds to be read.
-const creditsSeconds = (s) => Math.max(8, Math.min(45, Math.round(7 + s.credits.length * 0.42)) / 2.5)
-
-/** Genres come from the lookup, so without one there are none. */
-export const hasGenres = (stats) => (stats.genreFilms?.length ?? 0) >= 3
+import { chooseGuess, getGuess, KINDS, QUESTIONS } from './guess.js'
 
 /** Whether the top films card quotes a review under its number 1 film. */
 export const hasTopReview = (stats) => stats.topReleases.length >= 3 && Boolean(stats.reviews?.ofTopFilm)
 
 // Which cards a year gets, in order. A card is skipped when `when` is false.
 const CARDS = [
-  { id: 'opening', seconds: 4, when: () => true },
-  { id: 'total', seconds: 5, when: () => true },
-  { id: 'busiest-month', seconds: 4, when: (s) => s.totalEntries >= 5 && s.busiestMonth.tied.length <= 2 },
-  { id: 'weekday', seconds: 4, when: (s) => s.totalEntries >= 5 && s.favoriteWeekday.tied.length <= 2 },
-  { id: 'streak', seconds: 4, when: (s) => s.longestStreak.length >= 2 },
-  { id: 'ratings', seconds: 5, when: (s) => s.ratings.count >= 3 },
-  { id: 'top-films', seconds: 5, when: (s) => s.topReleases.length >= 3 },
-  { id: 'genres', seconds: 5, when: (s) => hasGenres(s) || (s.genresPending && s.rankedFilms.length >= 3) },
-  { id: 'year-reviews', seconds: 5, when: (s) => s.reviews?.count > 0 },
-  { id: 'decade', seconds: 4, when: (s) => (s.favoriteDecade?.count ?? 0) >= 2 },
-  { id: 'oldest', seconds: 4, when: (s) => s.uniqueFilms >= 2 && s.oldestFilm !== null },
-  { id: 'rewatches', seconds: 5, when: (s) => s.rewatches.count >= 1 },
-  { id: 'type', seconds: 5, when: (s) => s.moviegoerType !== null },
-  { id: 'first-last', seconds: 5, when: (s) => s.totalEntries >= 2 },
-  { id: 'credits', seconds: creditsSeconds, when: () => true },
-  { id: 'summary', seconds: null, when: () => true }, // stays up until the viewer leaves
+  { id: 'opening', when: () => true },
+  { id: 'total', when: () => true },
+  { id: 'busiest-month', when: (s) => s.totalEntries >= 5 && s.busiestMonth.tied.length <= 2 },
+  { id: 'weekday', when: (s) => s.totalEntries >= 5 && s.favoriteWeekday.tied.length <= 2 },
+  { id: 'streak', when: (s) => s.longestStreak.length >= 2 },
+  { id: 'ratings', when: (s) => s.ratings.count >= 3 },
+  { id: 'hot-take', when: (s) => Boolean(s.hotTake) || (s.ratedPending && s.rankedFilms.length >= 1), unready: (s) => !s.hotTake },
+  { id: 'top-films', when: (s) => s.topReleases.length >= 3 },
+  { id: 'director', when: (s) => Boolean(s.director || (s.directorPending && s.uniqueFilms >= 2)), unready: (s) => !s.director },
+  { id: 'year-reviews', when: (s) => s.reviews?.count > 0 },
+  { id: 'oldest', when: (s) => s.uniqueFilms >= 2 && s.oldestFilm !== null },
+  { id: 'rewatches', when: (s) => s.rewatches.count >= 1 },
+  { id: 'type', when: (s) => s.moviegoerType !== null },
+  { id: 'first-last', when: (s) => s.totalEntries >= 2 },
+  { id: 'credits', when: () => true },
+  { id: 'summary', when: () => true },
 ]
 
-/** Returns [{ id, seconds }] for the cards this year has enough data for. The times above are before SLOW. */
+// The one guess card: `ask` says which question it has (see QUESTIONS).
+const orderOf = (id) => CARDS.findIndex((card) => card.id === id)
+const placeOf = (ask) => orderOf(QUESTIONS[ask].slide ?? QUESTIONS[ask].before)
+
+/** The questions whose answer this card shows. */
+export const answersShownBy = (id) => KINDS.filter((ask) => QUESTIONS[ask].shownBy.includes(id))
+
+/** The questions too late to place: the story has reached where they go. */
+export const passedKinds = (reached) =>
+  KINDS.filter((ask) => reached.some((card) => !card.ask && orderOf(card.id) >= placeOf(ask)))
+
+/** `cards` with the guess card that asks `ask` in its place, and no other. */
+export function placeGuess(cards, ask) {
+  const rest = cards.filter((card) => !card.ask)
+  const slide = QUESTIONS[ask]?.slide
+  if (!ask || (slide && !rest.some(({ id }) => id === slide))) return rest
+  const at = rest.findIndex(({ id }) => orderOf(id) >= placeOf(ask))
+  return at < 0 ? rest : rest.toSpliced(at, 0, { id: 'guess', ask })
+}
+
+/**
+ * Where among `cards` are those to pass over: still waiting on a lookup, as told by their `unready`. A guess
+ * card is also passed over when another question has been `shown`, or when its answer has been `seen`
+ * before it was ever asked.
+ */
+export const getUnready = (cards, stats, shown, seen = new Set()) =>
+  cards.flatMap(({ id, ask }, i) => {
+    const waits = ask
+      ? (shown ? shown !== ask : seen.has(ask)) || !getGuess(stats, ask)
+      : CARDS.find((card) => card.id === id).unready?.(stats)
+    return waits ? [i] : []
+  })
+
+/** Tells the cards apart. The guess card keeps its name per question, so a new one is a new card. */
+export const cardKey = ({ id, ask }) => (ask ? `${id} ${ask}` : id)
+
+/**
+ * The cards of a story that is playing: the first `count` of `before`, which have been reached, then what
+ * `now` has after them. A lookup that ends can then drop or add cards ahead, and the one on screen stays put.
+ * Once a guess card has been reached there is never another.
+ */
+export function keepReached(before, count, now) {
+  const reached = before.slice(0, count)
+  const keys = new Set(reached.map(cardKey))
+  const asked = reached.some((card) => card.ask)
+  const last = reached.findLast((old) => now.some((card) => cardKey(card) === cardKey(old)))
+  const from = last ? now.findIndex((card) => cardKey(card) === cardKey(last)) + 1 : 0
+  return [...reached, ...now.slice(from).filter((card) => !keys.has(cardKey(card)) && !(asked && card.ask))]
+}
+
+/** Returns [{ id }] for the cards this year has enough data for, plus `ask` on the guess card. */
 export function getCards(stats) {
-  return CARDS.filter((card) => card.when(stats)).map(({ id, seconds }) => ({
-    id,
-    seconds: seconds && (typeof seconds === 'function' ? seconds(stats) : seconds) * SLOW,
-  }))
+  const cards = CARDS.filter((card) => card.when(stats)).map(({ id }) => ({ id }))
+  return placeGuess(cards, chooseGuess(stats))
 }

@@ -2,7 +2,7 @@ import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import { parseDay } from '../src/data/dates.js'
 import { parseDiary } from '../src/data/parseDiary.js'
-import { findDiaryPath, parseExport } from '../src/data/parseExport.js'
+import { findDiaryPath, MAX_FILE_BYTES, parseExport, parseUpload } from '../src/data/parseExport.js'
 import { diary, diaryCsv } from './helpers.js'
 
 const zipOf = (files) => {
@@ -86,5 +86,51 @@ describe('parseExport', () => {
     await expect(parseExport(await zipOf({ 'diary.csv': diaryCsv([]) }))).rejects.toMatchObject({
       code: 'empty-diary',
     })
+  })
+})
+
+describe('a file far bigger than any export', () => {
+  const tooBig = { code: 'too-big', message: 'That file is too big to be a Letterboxd export.' }
+  const long = 'x'.repeat(100_000)
+  const rows = diaryCsv([['2026-01-01', 'Caf\u00e9 \u5f1f']])
+  const zipped = (files) => {
+    const zip = new JSZip()
+    for (const [path, text] of Object.entries(files)) zip.file(path, text)
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
+  }
+
+  it('is refused by its own size, without being read', async () => {
+    const unread = () => { throw new Error('read') }
+    for (const name of ['export.zip', 'diary.csv']) {
+      const file = { name, size: MAX_FILE_BYTES + 1, text: unread, arrayBuffer: unread }
+      await expect(parseUpload(file)).rejects.toMatchObject(tooBig)
+    }
+    await expect(parseExport(await zipped({ 'diary.csv': rows }), { maxFile: 10 })).rejects.toMatchObject(tooBig)
+  })
+
+  it('is refused when the diary or the reviews unzip past the limit', async () => {
+    const limit = { maxUnpacked: 50_000 }
+    for (const files of [{ 'diary.csv': rows + long }, { 'diary.csv': rows, 'reviews.csv': long }]) {
+      const zip = await zipped(files)
+      expect(zip.length).toBeLessThan(2000)
+      await expect(parseExport(zip, limit)).rejects.toMatchObject(tooBig)
+    }
+  })
+
+  it('is refused even when the ZIP understates the size', async () => {
+    const zip = await zipped({ 'diary.csv': rows + long })
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+    // The unzipped size, in the file's own header and in the list at the end.
+    for (let i = 0; i < zip.length - 28; i += 1) {
+      const signature = view.getUint32(i, true)
+      if (signature === 0x04034b50) view.setUint32(i + 22, 10, true)
+      if (signature === 0x02014b50) view.setUint32(i + 24, 10, true)
+    }
+    await expect(parseExport(zip, { maxUnpacked: 50_000 })).rejects.toMatchObject(tooBig)
+  })
+
+  it('leaves a file within the limits as it was, accents and all', async () => {
+    const zip = await zipped({ 'diary.csv': '\uFEFF' + rows })
+    expect((await parseExport(zip)).entries.map((e) => e.title)).toEqual(['Caf\u00e9 \u5f1f'])
   })
 })
