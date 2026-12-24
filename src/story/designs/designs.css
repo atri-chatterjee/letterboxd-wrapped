@@ -2,7 +2,6 @@
    picture between the black bars. Every rule here describes the finished card;
    animations only say where it starts, so reduced motion can switch them all off. */
 
-@property --count { syntax: '<integer>'; inherits: true; initial-value: 0; }
 @property --lit { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 
 .card { isolation: isolate; }
@@ -27,21 +26,20 @@
 .card-opening::before, .card-opening::after { z-index: 1; visibility: hidden; }
 .card-opening::before { animation: curtain-left calc(1.5s / var(--pace)) cubic-bezier(0.6, 0, 0.3, 1) calc(0.4s / var(--pace)) both; }
 .card-opening::after { animation: curtain-right calc(1.5s / var(--pace)) cubic-bezier(0.6, 0, 0.3, 1) calc(0.4s / var(--pace)) both; }
-.card-opening .title { display: flex; font-size: min(37cqw, 74cqh); line-height: 0.86; font-variant-numeric: lining-nums; }
+.card-opening .title { display: flex; font-size: min(37cqw, 74cqh); line-height: 0.86; }
 .card-opening .title.focus-in { animation-delay: calc(0.7s / var(--pace)), 0s; }
 
 /* A big figure beside, or above, a picture of it */
 .split { width: 100%; height: 100%; display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; justify-items: center; gap: 8cqw; }
 .split[data-single='true'] { grid-template-columns: auto; }
 .tally { display: grid; justify-items: center; font: 400 clamp(1.5rem, 5cqh, 2.75rem) / 1.1 var(--title-font); }
-.tally-number { font-size: min(34cqw / (var(--digits) * 0.62), 52cqh); line-height: 0.95; letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
+.tally-number { font-size: min(34cqw / (var(--digits) * 0.62), 52cqh); line-height: 0.95; letter-spacing: -0.02em; }
 
 /* Total */
-.card-total .tally-number { counter-reset: films var(--count); animation: count-up calc(1.6s / var(--pace)) linear calc(0.3s / var(--pace)) both; }
 /* The final number holds the space, so the wall stays put while this one gains digits. */
 .card-total .tally-number { position: relative; }
-.card-total .tally-number::before { content: counter(films); position: absolute; inset-inline: -1em; text-align: center; }
-.card-total .tally-number::after { content: attr(data-count); visibility: hidden; }
+.tally-now { position: absolute; inset-inline: -1em; text-align: center; }
+.tally-total { visibility: hidden; }
 .frames { width: min(var(--columns) * 5rem, 46cqw); max-height: 62cqh; fill: var(--light); }
 
 /* With posters: a wall of them, laid out by PosterWall to fill this box. */
@@ -137,7 +135,7 @@
 .top-film { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); align-items: baseline; font: 400 clamp(1rem, 3.6cqh, 1.5rem) / 1.15 var(--title-font); }
 .top-film:first-child { grid-row: 1 / -1; grid-template-columns: 0.95em minmax(0, 1fr); font-size: max(1rem, min(4.8cqw, 14cqh, 30cqw / (var(--line) * 0.62 + 0.95))); line-height: 1.12; }
 .top-film > div:last-child { min-width: 0; }
-.rank { color: var(--dim); font-variant-numeric: lining-nums; }
+.rank { color: var(--dim); }
 .top-film:first-child .rank { color: var(--light); }
 .film-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
 .top-film:first-child .film-title { -webkit-line-clamp: 4; }
@@ -193,14 +191,14 @@
 
 /* Decade */
 .decades { --size: 1; display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: center; gap: 1cqw; width: 100%; }
-.decades p { font: 400 calc(min((100cqw - 2 * var(--gutter) - var(--gaps) * 1cqw) / (var(--total) * 3.2), 40cqh) * var(--size)) / 1 var(--title-font); letter-spacing: -0.015em; font-variant-numeric: lining-nums; color: #7d6e5f; }
+.decades p { font: 400 calc(min((100cqw - 2 * var(--gutter) - var(--gaps) * 1cqw) / (var(--total) * 3.2), 40cqh) * var(--size)) / 1 var(--title-font); letter-spacing: -0.015em; color: #7d6e5f; }
 .decades p[data-peak='true'] { color: var(--light); }
 
 /* Oldest: a silent-film title card */
 .intertitle { max-width: 100%; max-height: 100%; min-width: min(100%, 44cqw); display: grid; align-items: center; justify-items: center; gap: 4cqw; padding: min(8cqh, 3.5rem) min(6cqw, 5rem); border: 2px solid var(--dim); outline: 1px solid var(--dim); outline-offset: -0.625rem; text-align: center; }
 .intertitle > div:last-child { min-width: 0; display: grid; gap: 2cqh; }
 .intertitle .title { font-size: max(1.125rem, min(100cqw / var(--wide), 22cqh)); white-space: normal; }
-.intertitle p:last-child:not(.poster-year) { font: 400 clamp(1.25rem, 6cqh, 2.5rem) / 1 var(--title-font); color: var(--dim); font-variant-numeric: lining-nums; }
+.intertitle p:last-child:not(.poster-year) { font: 400 clamp(1.25rem, 6cqh, 2.5rem) / 1 var(--title-font); color: var(--dim); }
 .intertitle[data-posters='true'] { grid-template-columns: auto minmax(0, 1fr); }
 .intertitle[data-posters='true'] .title { font-size: min(72cqw / var(--wide), 18cqh); }
 .intertitle .poster { width: min(34cqh, 40cqw); }
@@ -240,7 +238,7 @@
 /* Credits */
 .card-credits { --pad: 0px; display: block; padding-inline: 0; }
 .credits-window { height: 100%; overflow: hidden; mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--seconds) - 0.67s) linear 0.32s both; }
+.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--seconds) - 1s) linear 0.48s both; }
 .credits h2 { font: 400 min(8cqw, 14cqh, 3.25rem) / 1.1 var(--title-font); margin-bottom: 26cqh; }
 .credits ol { list-style: none; }
 .credit-lines { display: grid; gap: 0.5rem; font: 400 clamp(1.125rem, 1.9cqw, 1.625rem) / 1.25 var(--title-font); }
@@ -249,6 +247,10 @@
 .credits section:first-of-type h3 { margin-top: 0; }
 .credit-crowd { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.375rem 1.75rem; font-size: clamp(1rem, 1.3cqw, 1.1875rem); line-height: 1.35; }
 .credits li { overflow-wrap: anywhere; text-wrap: balance; }
+/* Posters in place of names: five across a phone, more on a wider screen. */
+.credits .credit-posters { --gap: clamp(0.375rem, 0.8cqw, 0.75rem); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+.credits .credit-posters img { width: clamp(3rem, (100cqw - 2 * var(--gutter) - 4 * var(--gap)) / 5, 6.5rem); height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.credits .credit-posters[data-long='true'] img { width: clamp(2.75rem, (100cqw - 2 * var(--gutter) - 5 * var(--gap)) / 6, 4.75rem); } /* smaller, so a long year doesn't race by */
 .credits-end { padding-top: 26cqh; font: 400 min(8cqw, 14cqh, 3.25rem) / 1.1 var(--title-font); }
 
 /* Summary */
@@ -288,10 +290,14 @@
   .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { width: min(13cqh, 28cqw); }
   .decades { flex-direction: column; align-items: center; gap: 0; }
   .decades p { font-size: calc(min((100cqw - 2 * var(--gutter)) / 3.2, 74cqh / var(--total)) * var(--size)); line-height: 1.02; }
-  .intertitle { width: 100%; padding: min(7cqh, 3.5rem) 1.75rem; }
-  .intertitle[data-posters='true'] { grid-template-columns: minmax(0, 1fr); gap: 3cqh; }
+  /* A column that never outgrows its row: the poster gives up height first, and the words keep their size. */
+  .intertitle { width: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: max(1.25rem, min(7cqh, 3.5rem)) 1.75rem; }
+  .intertitle > div:last-child { flex: none; width: 100%; }
+  .intertitle[data-posters='true'] { gap: 3cqh; }
   .intertitle .title, .intertitle[data-posters='true'] .title { font-size: max(1rem, min(112cqw / var(--narrow), 9cqh)); }
-  .intertitle .poster { width: min(27cqh, 50cqw); }
+  .intertitle .poster { width: auto; height: min(40.5cqh, 75cqw); flex: 0 1 auto; min-height: 0; }
+  /* The strip gets what the heading leaves: --room is measured, and a frame is about 2.35 posters tall. */
+  .strip { --largest: min(22cqh, (var(--room, 100cqh) - 1.5rem) / 2.35); }
   .split-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .half { justify-content: start; gap: 1.25rem; padding-block: 2cqh; }
   .half .title { font-size: max(1.125rem, min(100cqw / var(--narrow), 7cqh)); }
@@ -326,6 +332,21 @@
   .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { width: 2.5rem; }
 }
 
+/* Short phones: ten rows and a review have to leave a gap above the caption. */
+@media (max-aspect-ratio: 1/1) and (max-height: 44rem) {
+  /* The rank goes beside the title, as in the other rows, which saves its line. */
+  .top-films[data-posters='true'] .top-film:first-child[data-quoted] { grid-template-columns: auto 1.35em minmax(0, 1fr); column-gap: 0.625rem; font-size: max(1.125rem, min(7.4cqw, 4.4cqh, 50cqw / (var(--line) * 0.62))); }
+  .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { grid-row: auto; width: 3rem; }
+  .top-films[data-posters='true'] .top-film:first-child[data-quoted] > :is(.rank, div) { align-self: center; }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 40rem) {
+  .top-films[data-posters='true'] .top-film:first-child > .poster { width: 3rem; }
+  .top-films .top-film:not(:first-child) { line-height: 1.2; }
+  .top-films[data-posters='true'] .top-film:first-child[data-quoted] { font-size: 1.125rem; }
+  .top-films[data-posters='true'] .top-film:first-child[data-quoted] > .poster { width: 2.25rem; }
+}
+
 /* Phones on their side: no room above a chart for its title. */
 @media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
   .wall { height: 60cqh; }
@@ -348,7 +369,6 @@
 
 @keyframes curtain-left { from { visibility: visible; transform: none; } to { visibility: visible; transform: translateX(-101%); } }
 @keyframes curtain-right { from { visibility: visible; transform: scaleX(-1); } to { visibility: visible; transform: translateX(101%) scaleX(-1); } }
-@keyframes count-up { from { --count: 0; } }
 @keyframes light-up { from { --lit: 0%; } }
 @keyframes rise { from { transform: scaleY(0); } }
 @keyframes strip-in { from { transform: translateX(100cqw); } }

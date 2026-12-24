@@ -1,5 +1,5 @@
-// The credits take longer for a longer year, up to a limit. A short list still gets 4 seconds to be read.
-const creditsSeconds = (s) => Math.max(4, Math.min(45, Math.round(7 + s.credits.length * 0.42)) / 3.75)
+// The credits take longer for a longer year, up to a limit. A short list still gets 8 seconds to be read.
+const creditsSeconds = (s) => Math.max(8, Math.min(45, Math.round(7 + s.credits.length * 0.42)) / 2.5)
 
 /** Genres come from the lookup, so without one there are none. */
 export const hasGenres = (stats) => (stats.genreFilms?.length ?? 0) >= 3

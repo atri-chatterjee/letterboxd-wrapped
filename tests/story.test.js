@@ -6,11 +6,11 @@ import { getCardText } from '../src/story/cardText.js'
 import { getFrames, getShown, getStripLength, getWall } from '../src/story/designs/charts.jsx'
 import { getGrid } from '../src/story/designs/Genres.jsx'
 import { getRewatchWall, getTileTitle } from '../src/story/designs/films.jsx'
-import { groupByMonth } from '../src/story/designs/Credits.jsx'
+import { getCreditMonths, groupByMonth } from '../src/story/designs/Credits.jsx'
 import { DESIGNS } from '../src/story/designs/index.js'
 import { getWeekPosters } from '../src/story/designs/Weekday.jsx'
 import { getWeek } from '../src/story/designs/week.js'
-import { withPosters } from '../src/data/posters.js'
+import { getPosterFilms, withPosters } from '../src/data/posters.js'
 import { describeSummary, getSummary } from '../src/story/summary.js'
 import { COUNTDOWN, jumpToLast, LAST, movePosition } from '../src/story/usePlayback.js'
 import { getTitleFit } from '../src/ui/Title.jsx'
@@ -269,14 +269,24 @@ describe('card designs', () => {
     expect(days).toEqual([['Sunday'], [], [], [], [], [], ['Twice', 'Twice']])
     expect(stats.weekdays[6]).toBe(4)
   })
-  it('gives long credits more time, from 4 seconds up to a limit', () => {
+  it('gives long credits more time, from 8 seconds up to a limit', () => {
     const seconds = (count) => getCards(getStats(diary(Array.from({ length: count }, (_, i) => ['2026-01-01', `F${i}`])), 2026)).find((card) => card.id === 'credits').seconds
-    expect(seconds(1)).toBe(4)
-    expect(seconds(10)).toBe(4)
-    expect(seconds(50)).toBeCloseTo(7.47)
-    expect(seconds(110)).toBe(12)
-    expect(seconds(2000)).toBe(12)
+    expect(seconds(1)).toBe(8)
+    expect(seconds(10)).toBe(8)
+    expect(seconds(50)).toBeCloseTo(11.2)
+    expect(seconds(71)).toBeCloseTo(14.8)
+    expect(seconds(110)).toBe(18)
+    expect(seconds(2000)).toBe(18)
   })
+  it('shows each month as the posters that have loaded, once per viewing', () => {
+    const rows = [['2026-01-01', 'A'], ['2026-01-02', 'B'], ['2026-01-03', 'A'], ['2026-02-01', 'C']]
+    const stats = getStats(diary(rows), 2026)
+    const posterWall = [{ title: 'A', year: 2020, poster: 'a.jpg' }, { title: 'B', year: 2020, poster: 'late.jpg' }, { title: 'C', year: 2020, poster: null }]
+    const months = getCreditMonths({ ...stats, posterWall }, (url) => url === 'a.jpg')
+    expect(months.map(({ posters }) => posters.map(({ poster }) => poster))).toEqual([['a.jpg', 'a.jpg'], []])
+    expect(months.map(({ films }) => films.map(({ title }) => title))).toEqual([['A', 'B', 'A'], ['C']])
+  })
+
   it('lists the credits by month, in the order watched, without empty months', () => {
     const rows = [['2026-03-09', 'C'], ['2026-01-20', 'B'], ['2026-01-05', 'A'], ['2026-03-09', 'D'], ['2026-12-31', 'E']]
     const months = groupByMonth(getStats(diary(rows), 2026).credits)
@@ -306,6 +316,17 @@ describe('getSummary', () => {
     expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Newer', 'New'])
     const shown = withPosters(stats, { 'new|2026': { poster: 'new.jpg', genres: [] }, 'newer|2026': { poster: 'newer.jpg', genres: [] }, 'old|1999': { poster: 'old.jpg', genres: [] } })
     expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['newer.jpg', 'new.jpg'])
+  })
+  it('shows the best films of any year when none was released in it, posters first', () => {
+    const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((title, i) => [`2026-01-0${i + 1}`, title, '1999', String(5 - i * 0.5)])
+    const stats = getStats(diary(rows), 2026)
+    const summary = getSummary(stats)
+    expect(summary.films.map((film) => film.title)).toEqual(['A', 'B', 'C', 'D', 'E'])
+    expect(describeSummary(summary)).toContain('Top films I watched in 2026: A, ')
+    expect(describeSummary(summary)).not.toContain('released')
+    const found = Object.fromEntries(rows.map(([, title]) => [`${title.toLowerCase()}|1999`, { poster: title === 'A' ? null : `${title}.jpg`, genres: [] }]))
+    expect(getSummary(withPosters(stats, found)).films.map((film) => film.poster)).toEqual(['B.jpg', 'C.jpg', 'D.jpg', 'E.jpg', 'F.jpg'])
+    expect(getPosterFilms(stats).slice(0, 6).map((film) => film.title)).toContain('E') // ahead of F
   })
   it('leaves out what a sparse or tied year cannot support', () => {
     const summary = getSummary(getStats(diary([['2026-01-01', 'A']]), 2026))
