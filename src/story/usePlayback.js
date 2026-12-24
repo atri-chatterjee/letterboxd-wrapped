@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const HOLD_MS = 250
 const BACK_ZONE = 1 / 3 // the left third of the screen goes back
 
-const isControl = (target) => target.closest?.('button, a, input') != null
+const isControl = (target) => target.closest?.('button, a, input, select') != null
 
 function usePageHidden() {
   const [hidden, setHidden] = useState(document.hidden)
@@ -53,6 +53,7 @@ export function usePlayback(cardCount, onClose, startIndex = 0, skipped = null) 
   useEffect(() => {
     const onKey = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.target.closest?.('select')) return // its arrows, space and Escape belong to the list
       if (event.key === 'ArrowRight') go(1)
       else if (event.key === 'ArrowLeft') go(-1)
       else if (event.key === 'Escape') onClose(finish)

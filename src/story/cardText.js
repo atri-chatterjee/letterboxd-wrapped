@@ -59,19 +59,19 @@ const TEXT = {
   }),
 
   'year-reviews': (s) => {
-    const { count, words, longest } = s.reviews
+    const { count, words, shortest, longest, ofTopFilm } = s.reviews
     const amount = (n, one) => `${n.toLocaleString('en-US')} ${n === 1 ? one : `${one}s`}`
-    // The top films card may have quoted this very review already.
-    const { ofTopFilm } = s.reviews
+    const entry = (review, length, quote = excerpt(review.text)) =>
+      ({ film: { title: review.title, year: review.year }, length, quote })
+    // With one review the total already says how long it is. The top films card may have quoted it too.
     const quoted = hasTopReview(s) && filmKey(ofTopFilm.title, ofTopFilm.year) === filmKey(longest.title, longest.year) &&
       ofTopFilm.text === longest.text
     return {
       title: `You wrote ${amount(count, 'review')}`,
       total: amount(words, 'word'),
-      film: { title: longest.title, year: longest.year },
-      // With one review the total already says how long it is.
-      length: count > 1 ? `Your longest, ${amount(longest.words, 'word')}` : null,
-      quote: quoted ? null : excerpt(longest.text),
+      reviews: shortest
+        ? [entry(shortest, `Shortest, ${amount(shortest.words, 'word')}`), entry(longest, `Longest, ${amount(longest.words, 'word')}`)]
+        : [entry(longest, null, quoted ? null : undefined)],
     }
   },
 

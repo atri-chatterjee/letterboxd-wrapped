@@ -24,8 +24,8 @@
 
 /* Opening */
 .card-opening::before, .card-opening::after { z-index: 1; visibility: hidden; }
-.card-opening::before { animation: curtain-left calc(1.5s / var(--pace)) cubic-bezier(0.6, 0, 0.3, 1) calc(0.4s / var(--pace)) both; }
-.card-opening::after { animation: curtain-right calc(1.5s / var(--pace)) cubic-bezier(0.6, 0, 0.3, 1) calc(0.4s / var(--pace)) both; }
+.card-opening::before { animation: curtain-left 1s cubic-bezier(0.6, 0, 0.3, 1) 0.267s both; }
+.card-opening::after { animation: curtain-right 1s cubic-bezier(0.6, 0, 0.3, 1) 0.267s both; }
 .card-opening .title { display: flex; font-size: min(37cqw, 74cqh); line-height: 0.86; }
 .card-opening .title.focus-in { animation-delay: calc(0.7s / var(--pace)), 0s; }
 
@@ -106,7 +106,7 @@
   animation: strip-in calc(0.9s / var(--pace)) cubic-bezier(0.2, 0.7, 0.2, 1) calc(0.3s / var(--pace)) both;
 }
 /* Centered when it fits; otherwise it runs from the first day to the last. */
-.strip-days { width: max-content; min-width: 100%; display: flex; justify-content: center; gap: calc(var(--poster) * 0.1); padding-inline: var(--gutter); animation: strip-run calc(var(--seconds) - 1.5s) linear calc(1.2s / var(--pace)) both; }
+.strip-days { width: max-content; min-width: 100%; display: flex; justify-content: center; gap: calc(var(--poster) * 0.1); padding-inline: var(--gutter); animation: strip-run calc(var(--seconds) - 1.5s * var(--slow)) linear calc(1.2s / var(--pace)) both; }
 .strip-day { flex: none; padding: calc(var(--poster) * 0.08) calc(var(--poster) * 0.08) 0; background: var(--light); color: var(--picture); }
 .strip-day > div { display: flex; gap: calc(var(--poster) * 0.06); }
 .strip .poster { width: var(--poster); }
@@ -238,7 +238,7 @@
 /* Credits */
 .card-credits { --pad: 0px; display: block; padding-inline: 0; }
 .credits-window { height: 100%; overflow: hidden; mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--seconds) - 1s) linear 0.48s both; }
+.credits { padding: 38cqh var(--gutter) 0; text-align: center; animation: roll calc(var(--seconds) - 1s * var(--slow)) linear calc(0.48s * var(--slow)) both; }
 .credits h2 { font: 400 min(8cqw, 14cqh, 3.25rem) / 1.1 var(--title-font); margin-bottom: 26cqh; }
 .credits ol { list-style: none; }
 .credit-lines { display: grid; gap: 0.5rem; font: 400 clamp(1.125rem, 1.9cqw, 1.625rem) / 1.25 var(--title-font); }

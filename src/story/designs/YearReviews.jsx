@@ -1,77 +1,115 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { filmKey } from '../../data/parseDiary.js'
+import { splitWords } from '../../data/reviews.js'
 import Poster from '../../ui/Poster.jsx'
 import Title from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
+import { SLOW } from '../pace.js'
 import './YearReviews.css'
 
 const FIRST_AT = 0.8 // seconds: the heading and poster are up
 const LAST_AT = 2.7 // so the whole quote, fade included, is there by 3 seconds
+// Two reviews take turns: the shortest after the posters, then the longest.
+const SHORTEST_WORDS = { from: 0.7, to: 1.7 }
+const LONGEST_WORDS = { from: 1.9, to: 3.2 }
 const WIDEST_STEP = 0.15
-// Scripts written without spaces between words: Thai, Lao, Burmese, Khmer, Japanese and Chinese.
-const NO_SPACES = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/
-const OPENING = /^[\p{Ps}\p{Pi}]+$/u
+const BRIEF = 24 // characters: a quote this short is set large
+const POSTER_WAIT = 600 // ms: how long the reviews wait for their posters
+const LAST_LOOK = 50 // ms: enough for a picture that has already loaded to say so
 
-/**
- * The words of a text, in order, each with its punctuation and the space after it,
- * so that joined together they are the text again.
- */
-export function splitWords(text, Segmenter = Intl.Segmenter) {
-  const segmenter = Segmenter && new Segmenter(undefined, { granularity: 'word' })
-  return (text.match(/\S+\s*/g) ?? []).flatMap((chunk) => {
-    if (!segmenter || !NO_SPACES.test(chunk)) return [chunk]
-    const words = []
-    let lead = '' // punctuation that belongs to the next word
-    for (const { segment, isWordLike } of segmenter.segment(chunk)) {
-      if (isWordLike) {
-        words.push(lead + segment)
-        lead = ''
-      } else if (words.length && !lead && !OPENING.test(segment)) words[words.length - 1] += segment
-      else lead += segment
-    }
-    if (lead) words.push((words.pop() ?? '') + lead)
-    return words
+/** Which of these images are ready to draw, once all are, or have failed, or `wait` ms have passed. */
+export function whenDecoded(images, wait = POSTER_WAIT) {
+  const ready = images.map(() => false)
+  let timer
+  return Promise.race([
+    Promise.all(images.map((image, i) => image.decode().then(() => { ready[i] = true }, () => {}))),
+    new Promise((resolve) => { timer = setTimeout(resolve, wait) }),
+  ]).then(() => {
+    clearTimeout(timer)
+    return [...ready]
   })
 }
 
 /** The quote, a word at a time. All of it takes its place from the start, so nothing moves. */
-function Quote({ text }) {
+function Quote({ text, from = FIRST_AT, to = LAST_AT }) {
   const words = splitWords(`“${text}”`)
-  const step = Math.min(WIDEST_STEP, (LAST_AT - FIRST_AT) / Math.max(1, words.length - 1))
+  const step = Math.min(WIDEST_STEP, (to - from) / Math.max(1, words.length - 1))
   return (
-    <blockquote>
+    <blockquote className={text.length <= BRIEF ? 'is-brief' : undefined}>
       <span className="sr-only">“{text}”</span>
       <span aria-hidden="true">
         {words.map((word, i) => (
-          <span key={i} className="year-reviews-word" style={{ '--at': `${(FIRST_AT + i * step).toFixed(3)}s` }}>{word}</span>
+          <span key={i} className="year-reviews-word" style={{ '--at': `${((from + i * step) * SLOW).toFixed(3)}s` }}>{word}</span>
         ))}
       </span>
     </blockquote>
   )
 }
 
-/** How much the viewer wrote this year, and a taste of their longest review. */
+/** One review: its film's poster if there is one, the film, and the quote, a word at a time from `words.from` to `words.to`. */
+function Review({ review: { film, poster, length, quote }, words, className }) {
+  return (
+    <div className={className}>
+      {poster && <Poster film={{ ...film, poster }} className="focus-in" aria-hidden="true" />}
+      <div className="year-reviews-words focus-in">
+        <h3>{film.title}</h3>
+        {length && <p className="year-reviews-dim">{length}</p>}
+        {quote && <Quote text={quote} {...words} />}
+      </div>
+    </div>
+  )
+}
+
+/** How much the viewer wrote this year, with their shortest and longest reviews. */
 export default function YearReviews({ stats }) {
   // As known when the card comes up, so nothing is swapped while it is read.
-  const [{ title, total, film, length, quote }] = useState(() => getCardText('year-reviews', stats))
-  const [poster] = useState(() => {
+  const [text] = useState(() => getCardText('year-reviews', stats))
+  // Both posters come in at once: the reviews stay hidden until the pictures are ready, including
+  // ones still being looked up after a quick Next. One that fails, or takes too long, is left out,
+  // so it can't hold up the slide or turn up late.
+  const root = useRef(null)
+  const [deadline] = useState(() => performance.now() + POSTER_WAIT)
+  const [settled, setSettled] = useState(null) // then each review's poster: a URL or null
+  const found = text.reviews.map(({ film }) => {
     const key = filmKey(film.title, film.year)
-    return stats.posterWall?.find((other) => filmKey(other.title, other.year) === key)?.poster
+    const known = stats.posterWall?.find((other) => filmKey(other.title, other.year) === key)
+    return known ? known.poster : null // undefined: still being looked up
   })
+  const posters = settled ?? found
+  useEffect(() => {
+    if (settled) return
+    let current = true
+    let timer
+    const settle = (wait) => {
+      whenDecoded([...root.current.querySelectorAll('.poster img')], wait).then((ready) => {
+        let next = 0
+        if (current) setSettled(found.map((url) => (url && ready[next++] ? url : null)))
+      })
+    }
+    const left = Math.max(0, deadline - performance.now())
+    if (found.includes(undefined)) timer = setTimeout(settle, left, LAST_LOOK)
+    else settle(Math.max(left, LAST_LOOK))
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [settled, JSON.stringify(found)])
+  const { title, total } = text
+  const [first, longest] = text.reviews.map((review, i) => ({ ...review, poster: posters[i] }))
   return (
-    <div className="year-reviews">
+    <div ref={root} className={settled ? 'year-reviews' : 'year-reviews is-waiting'}>
       <div className="year-reviews-total">
         <Title className="focus-in">{title}</Title>
         <p className="year-reviews-dim focus-in">{total}</p>
       </div>
-      <div className="year-reviews-longest">
-        {poster && <Poster film={{ ...film, poster }} className="focus-in" aria-hidden="true" />}
-        <div className="year-reviews-words focus-in">
-          <h3>{film.title}</h3>
-          {length && <p className="year-reviews-dim">{length}</p>}
-          {quote && <Quote text={quote} />}
+      {longest ? (
+        <div className="year-reviews-pair">
+          <Review review={first} className="year-reviews-entry" words={SHORTEST_WORDS} />
+          <Review review={longest} className="year-reviews-entry is-longest" words={LONGEST_WORDS} />
         </div>
-      </div>
+      ) : (
+        <Review review={first} className="year-reviews-single" words={{}} />
+      )}
     </div>
   )
 }

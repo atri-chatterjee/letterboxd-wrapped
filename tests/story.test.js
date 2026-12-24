@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseUpload } from '../src/data/parseExport.js'
 import { getStats, getYears } from '../src/stats/getStats.js'
 import { getCards } from '../src/story/cards.js'
+import { SLOW } from '../src/story/pace.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getFrames, getShown, getStripLength, getWall } from '../src/story/designs/charts.jsx'
 import { getGrid } from '../src/story/designs/Genres.jsx'
@@ -60,11 +61,12 @@ describe('getCards', () => {
     expect(cards.at(-1)).toEqual({ id: 'summary', seconds: null })
     expect(cards.slice(0, -1).every((card) => card.seconds > 0)).toBe(true)
   })
-  it('gives every card but the credits 4 or 5 seconds', () => {
+  it('gives every card but the credits 4.7 or 5.8 seconds', () => {
     const cards = getCards(getStats(getSampleEntries(), 2025)).filter(({ id }) => id !== 'credits' && id !== 'summary')
     const lasting = (seconds) => cards.filter((card) => card.seconds === seconds).map(({ id }) => id)
-    expect(lasting(4)).toEqual(['opening', 'busiest-month', 'weekday', 'streak', 'decade', 'oldest'])
-    expect(lasting(5)).toEqual(['total', 'ratings', 'top-films', 'rewatches', 'first-last', 'type'])
+    expect(lasting(4 * SLOW)).toEqual(['opening', 'busiest-month', 'weekday', 'streak', 'decade', 'oldest'])
+    expect(lasting(5 * SLOW)).toEqual(['total', 'ratings', 'top-films', 'rewatches', 'type', 'first-last'])
+    expect(SLOW).toBeCloseTo(7 / 6)
   })
 })
 
@@ -90,7 +92,7 @@ describe('getCardText', () => {
       const { film, list } = getCardText(id, stats)
       return film || list?.every((item) => item.film)
     })
-    expect(withFilm.map(({ id }) => id)).toEqual(['top-films', 'rewatches', 'oldest', 'first-last'])
+    expect(withFilm.map(({ id }) => id)).toEqual(['top-films', 'oldest', 'rewatches', 'first-last'])
   })
   it('keeps the most rewatched film apart from the others', () => {
     const rows = [['2024-01-01', 'A'], ['2025-01-01', 'A'], ['2025-01-02', 'B'], ['2026-01-01', 'B'], ['2026-01-02', 'A'], ['2026-01-03', 'A']]
@@ -140,23 +142,28 @@ describe('year in reviews card', () => {
   })
   it('uses the singular for one review and does not repeat its length', () => {
     const text = getCardText('year-reviews', stats([['B', 'Fine.']]))
-    expect(text).toMatchObject({ title: 'You wrote 1 review', total: '1 word', length: null, quote: 'Fine.' })
+    expect(text).toMatchObject({ title: 'You wrote 1 review', total: '1 word', reviews: [{ length: null, quote: 'Fine.' }] })
   })
-  it('counts many reviews and quotes the longest', () => {
+  it('counts many reviews and quotes the shortest, then the longest', () => {
     const value = stats([['B', words(1200)], ['C', 'Short one.']])
     expect(shown(value)).toContain('year-reviews')
     const text = getCardText('year-reviews', value)
-    expect(text).toMatchObject({ title: 'You wrote 2 reviews', total: '1,202 words', length: 'Your longest, 1,200 words' })
-    expect(text.film.title).toBe('B')
-    expect(text.quote.length).toBeLessThanOrEqual(200)
+    expect(text).toMatchObject({ title: 'You wrote 2 reviews', total: '1,202 words' })
+    expect(text.reviews).toMatchObject([
+      { length: 'Shortest, 2 words', film: { title: 'C' }, quote: 'Short one.' },
+      { length: 'Longest, 1,200 words', film: { title: 'B' } },
+    ])
+    expect(text.reviews[1].quote.length).toBeLessThanOrEqual(200)
   })
-  it('leaves out the quote when the top films card already shows that review', () => {
-    const value = stats([['A', 'The best thing I saw.'], ['B', 'Good.']])
+  it('leaves out a lone quote when the top films card already shows that review', () => {
+    const value = stats([['A', 'The best thing I saw.']])
     expect(getCardText('top-films', value).quote).toBe('The best thing I saw.')
-    expect(getCardText('year-reviews', value)).toMatchObject({ quote: null, film: { title: 'A' } })
+    expect(getCardText('year-reviews', value).reviews).toMatchObject([{ quote: null, film: { title: 'A' } }])
     // With too few releases there is no number 1 card, so the quote stays.
     const few = stats([['A', 'The best thing I saw.']], films.slice(0, 2))
-    expect(getCardText('year-reviews', few).quote).toBe('The best thing I saw.')
+    expect(getCardText('year-reviews', few).reviews[0].quote).toBe('The best thing I saw.')
+    // Beside the shortest it is always shown.
+    expect(getCardText('year-reviews', stats([['A', 'The best thing I saw.'], ['B', 'Good.']])).reviews[1].quote).toBe('The best thing I saw.')
   })
 })
 
@@ -269,14 +276,14 @@ describe('card designs', () => {
     expect(days).toEqual([['Sunday'], [], [], [], [], [], ['Twice', 'Twice']])
     expect(stats.weekdays[6]).toBe(4)
   })
-  it('gives long credits more time, from 8 seconds up to a limit', () => {
+  it('gives long credits more time, from 9.3 seconds up to a limit', () => {
     const seconds = (count) => getCards(getStats(diary(Array.from({ length: count }, (_, i) => ['2026-01-01', `F${i}`])), 2026)).find((card) => card.id === 'credits').seconds
-    expect(seconds(1)).toBe(8)
-    expect(seconds(10)).toBe(8)
-    expect(seconds(50)).toBeCloseTo(11.2)
-    expect(seconds(71)).toBeCloseTo(14.8)
-    expect(seconds(110)).toBe(18)
-    expect(seconds(2000)).toBe(18)
+    expect(seconds(1)).toBeCloseTo(9.33)
+    expect(seconds(10)).toBeCloseTo(9.33)
+    expect(seconds(50)).toBeCloseTo(13.07)
+    expect(seconds(71)).toBeCloseTo(17.27)
+    expect(seconds(110)).toBe(21)
+    expect(seconds(2000)).toBe(21)
   })
   it('shows each month as the posters that have loaded, once per viewing', () => {
     const rows = [['2026-01-01', 'A'], ['2026-01-02', 'B'], ['2026-01-03', 'A'], ['2026-02-01', 'C']]
@@ -308,22 +315,22 @@ describe('getSummary', () => {
     const summary = getSummary(getStats(getSampleEntries(), 2025))
     expect(summary.films).toHaveLength(5)
     expect(summary.facts.map((fact) => fact.value)).toEqual(['42', '3.98', 'Saturday', 'October'])
-    expect(describeSummary(summary)).toContain('Top films released in 2025: One Battle After Another, ')
+    expect(describeSummary(summary)).toContain('Top films I watched in 2025: ')
   })
-  it('names only films released in the year, however few', () => {
+  it('names the best films watched in the year, whenever they were released', () => {
     const rows = [['2026-01-01', 'Old', '1999', '5'], ['2026-01-02', 'New', '2026', '3'], ['2026-01-03', 'Newer', '2026', '4']]
     const stats = getStats(diary(rows), 2026)
-    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Newer', 'New'])
+    expect(getSummary(stats).films.map((film) => film.title)).toEqual(['Old', 'Newer', 'New'])
+    expect(stats.topReleases.map((film) => film.title)).toEqual(['Newer', 'New']) // the Top 10 card stays as it was
     const shown = withPosters(stats, { 'new|2026': { poster: 'new.jpg', genres: [] }, 'newer|2026': { poster: 'newer.jpg', genres: [] }, 'old|1999': { poster: 'old.jpg', genres: [] } })
-    expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['newer.jpg', 'new.jpg'])
+    expect(getSummary(shown).films.map((film) => film.poster)).toEqual(['old.jpg', 'newer.jpg', 'new.jpg'])
   })
-  it('shows the best films of any year when none was released in it, posters first', () => {
+  it('takes the next film when one has no poster', () => {
     const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((title, i) => [`2026-01-0${i + 1}`, title, '1999', String(5 - i * 0.5)])
     const stats = getStats(diary(rows), 2026)
     const summary = getSummary(stats)
     expect(summary.films.map((film) => film.title)).toEqual(['A', 'B', 'C', 'D', 'E'])
     expect(describeSummary(summary)).toContain('Top films I watched in 2026: A, ')
-    expect(describeSummary(summary)).not.toContain('released')
     const found = Object.fromEntries(rows.map(([, title]) => [`${title.toLowerCase()}|1999`, { poster: title === 'A' ? null : `${title}.jpg`, genres: [] }]))
     expect(getSummary(withPosters(stats, found)).films.map((film) => film.poster)).toEqual(['B.jpg', 'C.jpg', 'D.jpg', 'E.jpg', 'F.jpg'])
     expect(getPosterFilms(stats).slice(0, 6).map((film) => film.title)).toContain('E') // ahead of F

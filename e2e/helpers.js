@@ -1,0 +1,103 @@
+import { crc32, deflateSync } from 'node:zlib'
+import { expect, test as base } from '@playwright/test'
+import { withoutShows, withPosters } from '../src/data/posters.js'
+import { parseExport } from '../src/data/parseExport.js'
+import { getStats } from '../src/stats/getStats.js'
+import { settleType } from '../src/stats/settleType.js'
+import { getCards } from '../src/story/cards.js'
+import { BROKEN_POSTER, makeZip, NO_POSTER, SHOW } from './diaries.js'
+
+/** A plain 2 by 3 PNG, for every made-up poster. */
+function png() {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length, 0)
+    body.copy(out, 4)
+    out.writeUInt32BE(crc32(body), body.length + 4)
+    return out
+  }
+  const header = Buffer.from([0, 0, 0, 2, 0, 0, 0, 3, 8, 2, 0, 0, 0])
+  const rows = Buffer.concat(Array.from({ length: 3 }, () => Buffer.from([0, 90, 60, 140, 90, 60, 140])))
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
+const POSTER = png()
+
+const GENRES = [['Drama'], ['Comedy'], ['Horror'], ['Romance', 'Drama'], ['Thriller'], ['Science Fiction'], ['Western']]
+
+/** What the pretend lookup knows about a film. The same film always gets the same answer. */
+function answer({ title, year }) {
+  const n = [...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0)
+  return {
+    poster: title === NO_POSTER ? null : `https://image.tmdb.org/t/p/w342/${title.replace(/\W+/g, '_')}.png`,
+    genres: GENRES[n % GENRES.length],
+    language: 'en',
+    average: 7,
+    votes: 500,
+    released: year,
+    ...(title === SHOW && { isShow: true }),
+  }
+}
+
+/**
+ * Every test's page answers the lookup and the posters itself and reaches nothing else outside,
+ * and any error in the page fails the test. Set `lookup` to 'error' or 'offline' to break the lookup.
+ */
+export const test = base.extend({
+  lookup: ['ok', { option: true }],
+  page: async ({ page, lookup, baseURL }, use) => {
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route((url) => !url.href.startsWith(baseURL) && /^https?:/.test(url.href), (route) => route.abort())
+    await page.route('https://image.tmdb.org/**', (route) =>
+      route.request().url().includes(BROKEN_POSTER.replace(' ', '_'))
+        ? route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } })
+        : route.fulfill({ body: POSTER, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }))
+    await page.route('**/api/posters', (route) => {
+      if (lookup === 'offline') return route.abort()
+      if (lookup === 'error') return route.fulfill({ status: 502, json: { error: 'Made-up failure.' } })
+      return route.fulfill({ json: route.request().postDataJSON().map(answer) })
+    })
+    await use(page)
+    expect(errors, 'errors thrown in the page').toEqual([])
+  },
+})
+export { expect }
+
+/** The slides the app's own rules give this diary's year, with their seconds on screen. */
+export async function expectedCards(file, { year = 2025, lookup = 'ok' } = {}) {
+  const { entries, reviews } = await parseExport(file.buffer)
+  const details = Object.fromEntries(entries.map((entry) => {
+    if (lookup !== 'ok') return [entry.filmKey, null]
+    const found = answer(entry)
+    return [entry.filmKey, entry.title === BROKEN_POSTER ? { ...found, poster: null } : found]
+  }))
+  const kept = withoutShows(entries, details)
+  const { type } = settleType(getStats(kept, year, details), details, {}, { finished: true, hasLookup: true })
+  return getCards(withPosters({ ...getStats(kept, year, details, reviews), moviegoerType: type }, details))
+}
+
+export const story = (page) => page.locator('.story')
+export const onCard = (page, id, options) => expect(story(page)).toHaveAttribute('data-card', id, options)
+export const button = (page, name) => page.getByRole('button', { name, exact: true })
+
+export async function importZip(page, options) {
+  const file = await makeZip(options)
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(button(page, 'Start the movie')).toBeVisible()
+  return file
+}
+
+/** Starts the movie and waits for its first slide, after the countdown. */
+export async function startMovie(page) {
+  await button(page, 'Start the movie').click()
+  await onCard(page, 'opening', { timeout: 15_000 })
+}
+
+/** Jumps to the last page, once the slides are known. */
+export async function closeToLastPage(page) {
+  await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
+  await button(page, 'Close').click()
+  await onCard(page, 'summary')
+}

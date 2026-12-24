@@ -7,10 +7,7 @@ uploads/
 
 # Personal Letterboxd data: never commit
 *.zip
-letterboxd-*/
-/*.csv
-/data/
-/export/
+*.csv
 
 # Old app cache
 movie_cache.json
@@ -30,3 +27,7 @@ coverage/
 # Tools
 .vercel
 *.log
+
+# End-to-end tests (npm run test:e2e)
+e2e/.dist/
+e2e/.results/

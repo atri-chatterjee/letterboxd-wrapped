@@ -1,5 +1,6 @@
 :root {
   --pace: 1; /* the story sets its own, from pace.js */
+  --slow: 1;
   --picture: #14100e;
   --seat: #3a2f28;
   --light: #f1e6d2;

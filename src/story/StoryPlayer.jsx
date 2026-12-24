@@ -5,7 +5,7 @@ import { preload } from '../data/images.js'
 import { getPeep } from './peeps.js'
 import Countdown from './Countdown.jsx'
 import IconButton from './IconButton.jsx'
-import { PACE } from './pace.js'
+import { FADE_PACE, PACE, SLOW } from './pace.js'
 import { DESIGNS } from './designs/index.js'
 import SummaryActions from './designs/SummaryActions.jsx'
 import './designs/designs.css'
@@ -44,10 +44,10 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
   useLayoutEffect(() => {
     if (index > 0 && !stats) onSettle()
   }, [index, stats])
-  const seconds = (duration) => ({ duration: reducedMotion ? 0 : duration / PACE })
+  const seconds = (duration) => ({ duration: reducedMotion ? 0 : duration / FADE_PACE })
   const counting = index === COUNTDOWN
   const card = cards[index]
-  const timing = { '--seconds': `${card?.seconds ?? 0}s`, '--pace': PACE }
+  const timing = { '--seconds': `${card?.seconds ?? 0}s`, '--pace': PACE, '--slow': SLOW }
   const isLast = index === cards.length - 1
   // Without motion the credits are a list to scroll, so they wait for the viewer too.
   const waits = isLast || (reducedMotion && card?.id === 'credits')

@@ -37,7 +37,7 @@
 }
 
 /* Small soft bursts at the lenses. */
-.flash { position: absolute; left: 80%; top: 21.5%; width: clamp(2rem, 7cqh, 3.5rem); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(255 244 214 / 0.55) 35%, transparent); opacity: 0; animation: flash 5.8s linear infinite; }
+.flash { position: absolute; left: 80%; top: 21.5%; width: clamp(2rem, 7cqh, 3.5rem); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(255 244 214 / 0.55) 35%, transparent); opacity: 0; animation: flash calc(5.8s * var(--slow)) linear infinite; }
 @keyframes flash { 0% { opacity: 0; } 1% { opacity: 1; } 4.5%, 100% { opacity: 0; } }
 
 [data-running='false'] .star { animation-play-state: paused; }

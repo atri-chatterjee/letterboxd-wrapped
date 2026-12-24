@@ -1,5 +1,5 @@
 import { pickGenreFilms } from '../stats/genreFilms.js'
-import { TOP_FILM_COUNT } from '../stats/getStats.js'
+import { releasedIn, TOP_FILM_COUNT } from '../stats/getStats.js'
 import { getCards } from '../story/cards.js'
 import { filmKey } from './parseDiary.js'
 import { reviewOfTop } from './reviews.js'
@@ -8,16 +8,19 @@ import { reviewOfTop } from './reviews.js'
 const CARD_FILMS = {
   'top-films': (stats) => stats.topReleases,
   rewatches: (stats) => [stats.rewatches.mostRewatched],
+  'year-reviews': (stats) => [stats.reviews.shortest, stats.reviews.longest],
   oldest: (stats) => [stats.oldestFilm],
   'first-last': (stats) => [stats.firstFilm, stats.lastFilm],
-  // A year with no releases shows its best films of any year there.
-  summary: (stats) => (stats.topReleases.length ? stats.topReleases : stats.rankedFilms.slice(0, TOP_FILM_COUNT)),
+  summary: (stats) => stats.rankedFilms.slice(0, TOP_FILM_COUNT), // from any release year
 }
 
 const BATCH = 5 // small, because a batch is only answered when its slowest film is
 const BATCHES_AT_ONCE = 4 // the server has its own limit on requests to TMDB
 const MAX_FAILURES = 3 // in a row, before the rest isn't tried
 const RETRY_PAUSE_MS = 1000 // long enough for most restarts of the dev server
+const RETRY_PAUSES = [1, 3, 9] // the wait before each further try, in pauses, give or take a third
+const LIMITED_PAUSES = 60 // after a 429: the live site counts requests by the minute
+const MAX_RETRY_REQUESTS = 40 // in all further tries. The live site allows 300 a minute from one address, shared by all on it.
 
 const keyOf = ({ title, year }) => filmKey(title, year)
 
@@ -29,10 +32,12 @@ const byKey = (films) => new Map(films.map(({ title, year }) => [keyOf({ title, 
  */
 export function getPosterFilms(stats) {
   const named = getCards(stats).flatMap(({ id }) => CARD_FILMS[id]?.(stats) ?? []).filter(Boolean)
-  return [...byKey([...named, ...stats.credits]).values()]
+  // Then the best ones dated a year off: TMDB may say they came out in this one, which puts them in the top 10.
+  const nearby = stats.rankedFilms.filter((film) => Math.abs(film.year - stats.year) === 1).slice(0, TOP_FILM_COUNT)
+  return [...byKey([...named, ...nearby, ...stats.credits]).values()]
 }
 
-/** One { poster, genres } per film, or null where the lookup failed. Null instead of a list if the whole batch failed. */
+/** One { poster, genres } per film, or null where the lookup failed. A status instead of a list if the whole batch failed. */
 async function askServer(films, { signal, fetch }) {
   try {
     const response = await fetch('/api/posters', {
@@ -41,7 +46,7 @@ async function askServer(films, { signal, fetch }) {
       body: JSON.stringify(films),
       signal,
     })
-    return response.ok ? await response.json() : null
+    return response.ok ? await response.json() : response.status
   } catch {
     return null
   }
@@ -49,35 +54,48 @@ async function askServer(films, { signal, fetch }) {
 
 /**
  * Looks films up in small batches, a few side by side, calling onFound({ filmKey: { poster, genres } })
- * after each one. Films without an answer are tried once more at the end; if that fails too, they are
- * reported as null. Once `signal` aborts, nothing more is sent or reported. Never rejects.
+ * after each one. Films without an answer, as when the server ran out of time, are asked for again after
+ * growing pauses; those still unanswered at the end are reported as null. Once `signal` aborts, nothing
+ * more is sent or reported. Never rejects.
  */
 export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS }) {
-  /** Reports what it finds and returns the films without an answer. */
-  const lookUp = async (wanted) => {
+  let limited = false // the live site has said to slow down
+  /** Sends at most `requests` batches, reports what they find and returns { missing, sent }. */
+  const lookUp = async (wanted, requests) => {
     const missing = new Set(wanted)
     let next = 0
+    let sent = 0
     let failures = 0
     const work = async () => {
-      while (next < wanted.length && failures < MAX_FAILURES && !signal?.aborted) {
+      while (next < wanted.length && sent < requests && failures < MAX_FAILURES && !signal?.aborted) {
         const batch = wanted.slice(next, (next += BATCH))
+        sent += 1
         const found = await askServer(batch, { signal, fetch })
         if (signal?.aborted) return
-        failures = found ? 0 : failures + 1
-        const answered = batch.flatMap((film, i) => (found?.[i] ? [[film, found[i]]] : []))
+        limited ||= found === 429
+        const answers = Array.isArray(found) ? found : null
+        failures = answers ? 0 : failures + 1
+        const answered = batch.flatMap((film, i) => (answers?.[i] ? [[film, answers[i]]] : []))
         for (const [film] of answered) missing.delete(film)
         if (answered.length) onFound(Object.fromEntries(answered.map(([film, details]) => [keyOf(film), details])))
       }
     }
     await Promise.all(Array.from({ length: BATCHES_AT_ONCE }, work))
-    return [...missing]
+    return { missing: [...missing], sent }
   }
 
-  let missing = await lookUp(films)
-  if (!missing.length || signal?.aborted) return
-  await new Promise((resolve) => setTimeout(resolve, pause))
-  if (signal?.aborted) return
-  missing = await lookUp(missing)
+  let { missing } = await lookUp(films, Infinity)
+  let requests = MAX_RETRY_REQUESTS
+  for (const pauses of RETRY_PAUSES) {
+    if (!missing.length || !requests || signal?.aborted) break
+    const wait = limited ? LIMITED_PAUSES : pauses
+    limited = false
+    await new Promise((resolve) => setTimeout(resolve, pause * wait * (0.67 + Math.random() * 0.66)))
+    if (signal?.aborted) return
+    const again = await lookUp(missing, requests)
+    missing = again.missing
+    requests -= again.sent
+  }
   if (missing.length && !signal?.aborted) onFound(Object.fromEntries(missing.map((film) => [keyOf(film), null])))
 }
 
@@ -113,7 +131,7 @@ export function withPosters(stats, posters) {
   const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
   const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
   const known = stats.rankedFilms.filter((film) => posters[keyOf(film)]?.poster)
-  const topReleases = pickBest(stats.rankedFilms.filter((film) => film.year === stats.year), posters)
+  const topReleases = pickBest(stats.rankedFilms.filter((film) => releasedIn(film, stats.year)), posters)
   return {
     ...stats,
     // The number 1 film can change when one without a poster makes way.

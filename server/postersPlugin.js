@@ -3,6 +3,7 @@ import { createFilmFinder } from './tmdb.js'
 export const POSTERS_PATH = '/api/posters'
 const MAX_FILMS = 20
 const MAX_BODY = 20_000
+const WORK_MS = 50_000 // then what is found is answered, ahead of Vercel's limit of 60 s (vercel.json)
 
 const isFilm = (film) =>
   typeof film?.title === 'string' &&
@@ -28,10 +29,11 @@ async function readFilms(body) {
 
 /**
  * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show, or null if its lookup failed.
- * If every lookup failed the status is 502, so the app knows not to send the rest. Resolves to { status, body }, or to
- * null once `signal` aborts because the page has gone: its lookups are dropped.
+ * If every lookup failed the status is 502, so the app knows not to send the rest. After `workMs` the answer is
+ * sent as it stands, marked `partial`, with null for each film still being looked up. Resolves to
+ * { status, body, partial }, or to null once `signal` aborts because the page has gone: its lookups are dropped.
  */
-async function answerPosters({ method, type, body, signal }, { findFilm, warn }) {
+async function answerPosters({ method, type, body, signal }, { findFilm, warn, workMs = WORK_MS }) {
   if (method !== 'POST') return { status: 405, body: { error: 'Use POST.' } }
   // Browsers won't let another website send JSON here without permission.
   if (!type?.startsWith('application/json')) return { status: 415, body: { error: 'Send JSON.' } }
@@ -39,17 +41,29 @@ async function answerPosters({ method, type, body, signal }, { findFilm, warn })
   if (signal.aborted) return null
   if (!films) return { status: 400, body: { error: 'Send a list of films.' } }
 
-  const results = await Promise.allSettled(films.map(({ title, year }) => findFilm({ title, year }, signal)))
+  const late = AbortSignal.timeout(workMs)
+  const stop = AbortSignal.any([signal, late])
+  const stopped = new Promise((_, reject) => stop.addEventListener('abort', () => reject(stop.reason), { once: true }))
+  stopped.catch(() => {})
+  // Another page may still want a lookup this one gives up on, so each is raced against the clock.
+  const results = await Promise.allSettled(films.map(({ title, year }) => Promise.race([findFilm({ title, year }, stop), stopped])))
   if (signal.aborted) return null
   const failed = results.filter((result) => result.status === 'rejected')
+  const found = results.map((result) => (result.status === 'fulfilled' ? result.value : null))
+  if (failed.length && late.aborted) {
+    warn(`Posters: ran out of time with ${failed.length} of ${films.length} lookups unanswered.`)
+    return { status: 200, body: found, partial: true }
+  }
   if (failed.length) {
     // Only a count and a status: titles and the request URL, which holds the key, stay out of the log.
     const status = failed.map(({ reason }) => /^TMDB answered \d+$/.exec(reason?.message)?.[0]).find(Boolean)
     warn(`Posters: ${failed.length} of ${films.length} lookups failed. ${status ?? "TMDB couldn't be reached"}.`)
   }
   if (failed.length && failed.length === films.length) return { status: 502, body: { error: "TMDB didn't answer." } }
-  return { status: 200, body: results.map((result) => (result.status === 'fulfilled' ? result.value : null)) }
+  return { status: 200, body: found }
 }
+
+const PARTIAL = 'X-Posters-Partial'
 
 /** For the dev server: Node's (request, response). */
 export function createPostersHandler(options) {
@@ -61,6 +75,7 @@ export function createPostersHandler(options) {
     if (!answer) return
     response.statusCode = answer.status
     response.setHeader('Content-Type', 'application/json')
+    if (answer.partial) response.setHeader(PARTIAL, '1')
     response.end(JSON.stringify(answer.body))
   }
 }
@@ -69,7 +84,8 @@ export function createPostersHandler(options) {
 export function createPostersEndpoint(options) {
   return async ({ method, headers, body, signal }) => {
     const answer = await answerPosters({ method, type: headers.get('content-type'), body, signal }, options)
-    return answer ? Response.json(answer.body, { status: answer.status }) : new Response(null, { status: 499 }) // nobody is left to read it
+    if (!answer) return new Response(null, { status: 499 }) // nobody is left to read it
+    return Response.json(answer.body, { status: answer.status, headers: answer.partial ? { [PARTIAL]: '1' } : {} })
   }
 }
 
