@@ -38,9 +38,9 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 
 `.env` is git-ignored. Never commit it.
 
-**What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year, which opens first. A film that isn't found is also searched among TMDB's TV shows. Your browser then loads the images from TMDB. Without a key, nothing is sent.
+**What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year, which opens first. A film that isn't found, or is little known, is also searched among TMDB's TV shows. Your browser then loads the images from TMDB. Without a key, nothing is sent.
 
-**TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if no TMDB movie has its title and year, but a TV show has the same title and started within a year of it. If a movie with that title is just as close, or the lookup fails, the entry stays in. Your saved diary isn't changed. The lookup has until the end of the opening slide; a show found later stays in until you start the story again.
+**TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if a TV show has its title and started within a year of it, and no TMDB movie with that title is as close in year, or the show is far better known. If the lookup fails, the entry stays in. A single episode, listed as "Series: Episode", counts as a film and shows its season's poster. Your saved diary isn't changed. The lookup has until the end of the opening slide; a show found later stays in until you start the story again.
 
 **Where it works:** with `make start`, and on Vercel (see below). The key stays on the server, never in the browser. Any other build (`npm run build`) has no server, so it has no posters and no genre card, and TV shows count as films.
 
@@ -55,6 +55,7 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 | Command | What it does |
 | --- | --- |
 | `make test` | Runs the tests |
+| `npm run test:e2e` | Plays the app in Chromium and WebKit with made-up data, in about 2 minutes. First time: `npx playwright install chromium webkit` |
 | `make stats YEAR=2025` | Prints a year's stats from an export ZIP in the project folder (default: latest year) |
 | `make start PORT=5174` | Starts the app on another port |
 

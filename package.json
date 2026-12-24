@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test -c e2e/playwright.config.js",
+    "test:load": "node scripts/load-test.js",
     "stats": "node scripts/print-stats.js",
     "calibrate-types": "node scripts/calibrate-types.js"
   },
@@ -22,6 +24,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@vitejs/plugin-react": "^6.4.0",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

@@ -27,6 +27,11 @@ describe('saved films', () => {
     })
   })
 
+  it('keeps the release year TMDB gave, so the film still counts next time', () => {
+    saveFilms({ 'late one|2025': { ...HEAT, released: 2026 } }, NOW)
+    expect(loadFilms(NOW)['late one|2025'].released).toBe(2026)
+  })
+
   it('does not keep failed lookups, or answers without every field', () => {
     saveFilms({ 'heat|1995': null, 'jaws|1975': { poster: null, genres: [] } }, NOW)
     expect(store.size).toBe(0)

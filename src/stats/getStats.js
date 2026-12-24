@@ -1,7 +1,11 @@
+import { filmKey } from '../data/parseDiary.js'
 import { getMoviegoerType } from './moviegoerType.js'
 import { getReviewStats, reviewOfTop } from '../data/reviews.js'
 
 export const TOP_FILM_COUNT = 10
+
+/** Out in `year` by the diary's date, or by TMDB's where a lookup found another one. */
+export const releasedIn = (film, year) => film.year === year || film.released === year
 const OLDER_FILM_AGE = 20
 const RATING_STEPS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2)
 
@@ -169,7 +173,10 @@ export function getStats(entries, year, details = null, reviews = []) {
   const weekdays = countBy(inYear, 7, (entry) => entry.watched.weekday)
   const decades = getDecades(films)
 
-  const ranked = rankFilms(inYear, isRewatch)
+  const ranked = rankFilms(inYear, isRewatch).map((film) => {
+    const released = details?.[filmKey(film.title, film.year)]?.released
+    return released ? { ...film, released } : film
+  })
   const stats = {
     year,
     totalEntries: inYear.length,
@@ -182,7 +189,7 @@ export function getStats(entries, year, details = null, reviews = []) {
     longestStreak: getLongestStreak(inYear),
     ratings: getRatings(inYear),
     rankedFilms: ranked,
-    topReleases: ranked.filter((film) => film.year === year).slice(0, TOP_FILM_COUNT),
+    topReleases: ranked.filter((film) => releasedIn(film, year)).slice(0, TOP_FILM_COUNT),
     rewatches: {
       count: rewatches.length,
       films: getRewatchedFilms(rewatches),

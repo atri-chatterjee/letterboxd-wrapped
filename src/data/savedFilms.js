@@ -1,5 +1,5 @@
 const KEY = 'letterboxd-wrapped-films'
-const VERSION = 1 // raise this when an answer gets new fields; older saves are then dropped
+const VERSION = 3 // raise this when an answer gets new fields or films are matched differently; older saves are then dropped
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000 // then a film is looked up again
 
 const isPoster = (url) => url === null || (typeof url === 'string' && /^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/[\w-]+\.\w+$/.test(url))
@@ -8,15 +8,15 @@ const isNumber = (value) => value === null || Number.isFinite(value)
 /** One saved row back to an answer, or null if it is damaged or too old. */
 function toAnswer(row, now) {
   if (!Array.isArray(row)) return null
-  const [savedAt, poster, genres, language, average, votes, isShow] = row
+  const [savedAt, poster, genres, language, average, votes, isShow, released = null] = row
   const valid =
     Number.isFinite(savedAt) && savedAt <= now && now - savedAt < MAX_AGE_MS &&
     isPoster(poster) &&
     Array.isArray(genres) && genres.every((genre) => typeof genre === 'string') &&
     (language === null || typeof language === 'string') &&
-    isNumber(average) && isNumber(votes) &&
+    isNumber(average) && isNumber(votes) && isNumber(released) &&
     typeof isShow === 'boolean'
-  return valid ? { poster, genres, language, average, votes, ...(isShow && { isShow }) } : null
+  return valid ? { poster, genres, language, average, votes, ...(isShow && { isShow }), ...(released && { released }) } : null
 }
 
 /** The rows of a usable save, by filmKey. A save that can't be used is deleted. */
@@ -44,8 +44,8 @@ export function loadFilms(now = Date.now()) {
 export function saveFilms(found, now = Date.now()) {
   const rows = Object.entries(found)
     .filter(([, film]) => film && (film.isShow || [film.language, film.average, film.votes].every((value) => value !== undefined)))
-    .map(([key, { poster, genres, language = null, average = null, votes = null, isShow = false }]) =>
-      [key, [now, poster, genres, language, average, votes, isShow]])
+    .map(([key, { poster, genres, language = null, average = null, votes = null, isShow = false, released = null }]) =>
+      [key, [now, poster, genres, language, average, votes, isShow, released]])
   if (!rows.length) return
   try {
     const kept = usable(readRows(), now).map(([key, row]) => [key, row])

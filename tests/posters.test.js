@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { Readable } from 'node:stream'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPostersEndpoint, createPostersHandler, postersPlugin } from '../server/postersPlugin.js'
 import { createFilmFinder } from '../server/tmdb.js'
 import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from '../src/data/posters.js'
@@ -31,7 +31,71 @@ function fakeTmdb(answer) {
 
 const NOTHING = { poster: null, genres: [], language: null, average: null, votes: null }
 
+describe('a film TMDB dates a year later than the diary', () => {
+  it('counts among that year\'s releases, and keeps counting once saved', async () => {
+    const { find } = fakeTmdb((params, kind) => (kind === 'tv' || params.primary_release_year ? [] : [movie('Late One', 2026)]))
+    const found = await find({ title: 'Late One', year: 2025 })
+    expect(found.released).toBe(2026)
+
+    const entries = diary([['2026-03-01', 'Late One', '2025', '4.5'], ['2026-03-02', 'New', '2026', '3']])
+    const details = { 'late one|2025': found }
+    expect(getStats(entries, 2026).topReleases.map((film) => film.title)).toEqual(['New'])
+    const stats = getStats(entries, 2026, details)
+    expect(stats.topReleases.map((film) => film.title)).toEqual(['Late One', 'New'])
+    expect(withPosters(stats, details).topReleases.map((film) => film.title)).toEqual(['Late One', 'New'])
+    // It is looked up ahead of the rest of the year, even when no card names it yet.
+    const filler = Array.from({ length: 12 }, (_, i) => [`2026-01-${10 + i}`, `Old ${i}`, '1990', '5'])
+    const busy = diary([...filler, ['2026-03-01', 'Late One', '2025', '4.5'], ['2026-03-02', 'Last', '1990', '1']])
+    const order = getPosterFilms(getStats(busy, 2026)).map((film) => film.title)
+    expect(order.indexOf('Late One')).toBeLessThan(order.indexOf('Old 1'))
+  })
+})
+
 describe('createFilmFinder', () => {
+  const rated = (title, year, votes, poster_path) => ({ ...movie(title, year, poster_path), vote_count: votes })
+  const show = (name, year, votes) => ({ id: 7, name, original_name: name, first_air_date: `${year}-02-01`, vote_count: votes, genre_ids: [18], original_language: 'en' })
+
+  it('takes an exact title one year off over a loose first result', async () => {
+    const { find } = fakeTmdb((params, kind) => {
+      if (kind === 'tv') return []
+      return params.primary_release_year ? [rated('Arrival of the Hunters', 2015, 3, '/loose.jpg')] : [rated('Arrival', 2016, 9000, '/arrival.jpg')]
+    })
+    expect(await find({ title: 'Arrival', year: 2015 })).toMatchObject({ poster: `${IMAGE}/arrival.jpg` })
+  })
+
+  it('takes a famous film over an obscure namesake with the right year', async () => {
+    const famous = rated('Gravity', 2014, 9000, '/famous.jpg')
+    const answer = (obscure) => (params, kind) => (kind === 'tv' ? [] : params.primary_release_year ? [obscure] : [obscure, famous])
+    expect(await fakeTmdb(answer(rated('Gravity', 2013, 4, '/obscure.jpg'))).find({ title: 'Gravity', year: 2013 })).toMatchObject({ poster: `${IMAGE}/famous.jpg` })
+    // A namesake that is known well enough keeps its place.
+    expect(await fakeTmdb(answer(rated('Gravity', 2013, 1200, '/known.jpg'))).find({ title: 'Gravity', year: 2013 })).toMatchObject({ poster: `${IMAGE}/known.jpg` })
+  })
+
+  it('removes a well-known series that shares its name with a barely-known film', async () => {
+    const { find } = fakeTmdb((params, kind) => (kind === 'tv' ? [show('Chernobyl', 2019, 7000)] : [rated('Chernobyl', 2019, 2, '/short.jpg')]))
+    expect(await find({ title: 'Chernobyl', year: 2019 })).toEqual({ poster: null, genres: [], isShow: true })
+  })
+
+  it('keeps an episode of a series, with the poster of its season', async () => {
+    const paths = []
+    const answers = {
+      '/3/search/movie': { results: [] },
+      '/3/tv/7': { seasons: [{ season_number: 1, air_date: '2011-12-04' }, { season_number: 4, air_date: '2017-12-29', poster_path: '/season4.jpg' }] },
+      '/3/tv/7/season/4': { episodes: [{ name: 'USS Callister', air_date: '2017-12-29' }] },
+    }
+    const fetch = async (url) => {
+      const { pathname, searchParams } = new URL(url)
+      paths.push(pathname)
+      const body = pathname === '/3/search/tv' ? { results: searchParams.get('query') === 'Black Mirror' ? [show('Black Mirror', 2011, 5000)] : [] } : answers[pathname]
+      return { ok: true, json: async () => body }
+    }
+    const find = createFilmFinder({ apiKey: KEY, fetch })
+    expect(await find({ title: 'Black Mirror: USS Callister', year: 2017 })).toEqual({ poster: `${IMAGE}/season4.jpg`, genres: ['Drama'], language: 'en', average: null, votes: null })
+    expect(paths).not.toContain('/3/tv/7/season/1') // too long before to hold it
+    // An episode the show doesn't have stays a film without a poster.
+    expect(await find({ title: 'Black Mirror: Nothing Like It', year: 2017 })).toEqual(NOTHING)
+  })
+
   it('sends only the title and year, and prefers an exact title', async () => {
     const { calls, find } = fakeTmdb(() => [movie('Heat Wave', 1995), movie('Heat', 1995)])
     expect(await find({ title: 'Heat', year: 1995, rating: 4, watchedDate: '2024-04-20' })).toEqual({
@@ -122,18 +186,71 @@ describe('createFilmFinder', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('never runs more than four requests at once', async () => {
+  it('starts at most so many requests a second, and has at most so many open', async () => {
     let running = 0
     let most = 0
-    const { calls, find } = fakeTmdb(async ({ query }) => {
+    const started = []
+    const fetch = async (url) => {
+      started.push(Date.now())
       most = Math.max(most, ++running)
-      await new Promise((resolve) => setTimeout(resolve, 2))
+      await new Promise((resolve) => setTimeout(resolve, 30))
       running -= 1
-      return [movie(query, 2020)]
-    })
-    await Promise.all(Array.from({ length: 12 }, (_, i) => find({ title: `Film ${i}`, year: 2020 })))
-    expect(calls).toHaveLength(12)
+      return { ok: true, json: async () => ({ results: [movie(new URL(url).searchParams.get('query'), 2020)] }) }
+    }
+    const ask = (limits, count) => {
+      const find = createFilmFinder({ apiKey: KEY, fetch, ...limits })
+      return Promise.all(Array.from({ length: count }, (_, i) => find({ title: `Film ${i}`, year: 2020 })))
+    }
+    await ask({ perSecond: Infinity, maxOpen: 4 }, 12)
     expect(most).toBe(4)
+    started.length = 0
+    await ask({ perSecond: 100 }, 20)
+    expect(started.at(-1) - started[0]).toBeGreaterThanOrEqual(150) // 20 at 10 ms apart, less the first few
+  })
+
+  it('gives each page a turn, so a short list is not stuck behind a long one', async () => {
+    const calls = []
+    const slow = createFilmFinder({ apiKey: KEY, maxOpen: 1, perSecond: Infinity, fetch: async (url) => {
+      const title = new URL(url).searchParams.get('query')
+      calls.push(title)
+      return { ok: true, json: async () => ({ results: [movie(title, 2020)] }) }
+    } })
+    const first = new AbortController().signal
+    const second = new AbortController().signal
+    await Promise.all([
+      ...['A', 'B', 'C', 'D'].map((title) => slow({ title, year: 2020 }, first)),
+      ...['Y', 'Z'].map((title) => slow({ title, year: 2020 }, second)),
+    ])
+    expect(calls).toEqual(['A', 'B', 'Y', 'C', 'Z', 'D'])
+  })
+})
+
+describe('a 429 from TMDB', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  const busy = (retryAfter) => ({ ok: false, status: 429, headers: new Headers(retryAfter ? { 'Retry-After': retryAfter } : {}) })
+  const found = { ok: true, json: async () => ({ results: [movie('Jaws', 1975)] }) }
+  /** A lookup under a stopped clock, and the times of its requests. */
+  function ask(...answers) {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const at = []
+    const start = Date.now()
+    const find = createFilmFinder({ apiKey: KEY, fetch: async () => { at.push(Date.now() - start); return answers[at.length - 1] ?? answers.at(-1) } })
+    return { at, result: find({ title: 'Jaws', year: 1975 }).catch((error) => error) }
+  }
+
+  it('is waited out for as long as Retry-After says', async () => {
+    const { at, result } = ask(busy('2'), found)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await result).toMatchObject({ poster: `${IMAGE}/Jaws.jpg` })
+    expect(at).toEqual([0, 2250])
+  })
+
+  it('without Retry-After is waited out for longer each time, then given up', async () => {
+    const { at, result } = ask(busy())
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect((await result).message).toBe('TMDB answered 429')
+    expect(at).toEqual([0, 500, 1500, 3500, 7500])
   })
 })
 
@@ -146,7 +263,7 @@ describe('lookups nobody waits for', () => {
       signal.addEventListener('abort', () => reject(signal.reason))
       asked.push({ title, answer: () => resolve({ ok: true, json: async () => ({ results: [movie(title, 2020)] }) }) })
     })
-    return { asked, titles: () => asked.map(({ title }) => title), find: createFilmFinder({ apiKey: KEY, fetch }) }
+    return { asked, titles: () => asked.map(({ title }) => title), find: createFilmFinder({ apiKey: KEY, fetch, maxOpen: 4, perSecond: Infinity }) }
   }
   const film = (title) => ({ title, year: 2020 })
 
@@ -190,6 +307,23 @@ describe('lookups nobody waits for', () => {
 })
 
 describe('createPostersHandler', () => {
+  it('answers what it has when time runs out, marked as partial', async () => {
+    const warn = vi.fn()
+    const signals = []
+    const findFilm = ({ title }, signal) => {
+      signals.push(signal)
+      return title === 'A' ? Promise.resolve(poster('a.jpg')) : new Promise(() => {})
+    }
+    const post = createPostersEndpoint({ findFilm, warn, workMs: 20 })
+    const response = await post(new Request('http://localhost/api/posters', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ title: 'A', year: 2020 }, { title: 'B', year: 2020 }]),
+    }))
+    expect([response.status, response.headers.get('X-Posters-Partial')]).toEqual([200, '1'])
+    expect(await response.json()).toEqual([poster('a.jpg'), null])
+    expect(signals[1].aborted).toBe(true) // so the lookup is dropped
+    expect(warn).toHaveBeenCalledWith('Posters: ran out of time with 1 of 2 lookups unanswered.')
+  })
+
   async function send(body, { findFilm = async () => null, method = 'POST', type = 'application/json' } = {}) {
     const warn = vi.fn()
     const request = Object.assign(Readable.from([Buffer.from(body)]), { method, headers: { 'content-type': type } })
@@ -435,6 +569,28 @@ describe('fetchPosters', () => {
     expect(Object.keys(posters)).toHaveLength(45)
   })
 
+  it('completes a partial answer by asking again for only what is missing', async () => {
+    const fetch = vi.fn(async (url, options) => {
+      const batch = JSON.parse(options.body)
+      const all = await (await answer(url, options)).json()
+      return { ok: true, json: async () => (fetch.mock.calls.length <= 9 ? all.map((film, i) => (i < 3 ? film : null)) : all) }
+    })
+    const posters = await run(fetch)
+    expect(asked(fetch).slice(9).flat()).toEqual(films.filter((_, i) => i % 5 >= 3))
+    expect(Object.values(posters).filter(Boolean)).toHaveLength(45)
+  })
+
+  it('gives up after three more tries, and after so many requests', async () => {
+    const nothing = async (_, { body }) => ({ ok: true, json: async () => JSON.parse(body).map(() => null) })
+    const few = vi.fn(nothing)
+    const posters = await run(few)
+    expect(few).toHaveBeenCalledTimes(9 * 4)
+    expect(Object.values(posters)).toEqual(Array(45).fill(null))
+    const many = vi.fn(nothing)
+    await fetchPosters(Array.from({ length: 200 }, (_, i) => ({ title: `G${i}`, year: 2020 })), { fetch: many, pause: 0, onFound: () => {} })
+    expect(many).toHaveBeenCalledTimes(40 + 40)
+  })
+
   it('tries a failed batch, or a failed film, once more', async () => {
     const failing = new Set(['F5', 'F20'])
     const fetch = vi.fn(async (url, options) => {
@@ -453,7 +609,7 @@ describe('fetchPosters', () => {
     for (const failing of [offline, html, async () => ({ ok: false })]) {
       const fetch = vi.fn(failing)
       const posters = await run(fetch)
-      expect(fetch.mock.calls.length).toBeLessThanOrEqual(12)
+      expect(fetch.mock.calls.length).toBeLessThanOrEqual(24)
       expect(Object.keys(posters)).toHaveLength(45)
       expect(Object.values(posters).every((film) => film === null)).toBe(true)
     }
@@ -461,7 +617,7 @@ describe('fetchPosters', () => {
     const posters = await run(partly)
     expect(posters['f0|2020']).toBeNull()
     expect(posters['f5|2020']).toEqual(poster('F5.jpg'))
-    expect(partly).toHaveBeenCalledTimes(10)
+    expect(partly).toHaveBeenCalledTimes(12)
   })
 
   it('sends and reports nothing more once aborted', async () => {

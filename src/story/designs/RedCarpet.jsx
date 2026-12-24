@@ -12,7 +12,7 @@ function Photographer({ at, tall, delay }) {
         <path className="camera" d="M48 28 h12 l4 -7 h14 l4 7 h6 v30 H48 Z" />
         <circle className="lens" cx="80" cy="43" r="9" />
       </svg>
-      <i className="flash" style={{ animationDelay: `${delay}s` }} />
+      <i className="flash" style={{ animationDelay: `calc(${delay}s * var(--slow))` }} />
     </span>
   )
 }

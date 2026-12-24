@@ -44,10 +44,38 @@ export function parseReviews(csvText) {
   })
 }
 
-const countWords = (text) => text.split(/\s+/).filter(Boolean).length
+// Scripts written without spaces between words: Thai, Lao, Burmese, Khmer, Japanese and Chinese.
+const NO_SPACES = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/
+const OPENING = /^[\p{Ps}\p{Pi}]+$/u
+
+/**
+ * The words of a text, in order, each with its punctuation and the space after it,
+ * so that joined together they are the text again.
+ */
+export function splitWords(text, Segmenter = Intl.Segmenter) {
+  const segmenter = Segmenter && new Segmenter(undefined, { granularity: 'word' })
+  return (text.match(/\S+\s*/g) ?? []).flatMap((chunk) => {
+    if (!segmenter || !NO_SPACES.test(chunk)) return [chunk]
+    const words = []
+    let lead = '' // punctuation that belongs to the next word
+    for (const { segment, isWordLike } of segmenter.segment(chunk)) {
+      if (isWordLike) {
+        words.push(lead + segment)
+        lead = ''
+      } else if (words.length && !lead && !OPENING.test(segment)) words[words.length - 1] += segment
+      else lead += segment
+    }
+    if (lead) words.push((words.pop() ?? '') + lead)
+    return words
+  })
+}
+
+const countWords = (text) => splitWords(text).length
+/** Which review is longer: by words, then by characters. */
+const compare = (a, b) => a.words - b.words || a.text.length - b.text.length
 const longer = (best, review) => (!best || review.words > best.words ? review : best)
 
-/** The year's review stats. `byFilm` holds each film's longest review, by filmKey. TV shows are left out. */
+/** The year's review stats. `shortest` is null with fewer than two reviews. `byFilm` holds each film's longest review, by filmKey. TV shows are left out. */
 export function getReviewStats(reviews, year, details = null) {
   const inYear = reviews
     .filter((review) => parseDay(review.watchedDate).year === year && !details?.[filmKey(review.title, review.year)]?.isShow)
@@ -57,10 +85,15 @@ export function getReviewStats(reviews, year, details = null) {
     const key = filmKey(review.title, review.year)
     byFilm.set(key, longer(byFilm.get(key), review))
   }
+  const longest = inYear.reduce((best, review) => (!best || compare(review, best) > 0 ? review : best), null)
+  // Never the same review as the longest, even when all are as long as each other.
+  const shortest = inYear.filter((review) => review !== longest)
+    .reduce((best, review) => (!best || compare(review, best) < 0 ? review : best), null)
   return {
     count: inYear.length,
     words: inYear.reduce((sum, { words }) => sum + words, 0),
-    longest: inYear.reduce(longer, null),
+    longest,
+    shortest,
     byFilm: Object.fromEntries(byFilm),
   }
 }
