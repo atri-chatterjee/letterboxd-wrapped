@@ -123,23 +123,6 @@ function getMostRewatched(rewatches, history) {
   return films[0]
 }
 
-function getDecades(films) {
-  const counts = new Map()
-  for (const { year } of films) {
-    if (year === null) continue
-    const decade = Math.floor(year / 10) * 10
-    counts.set(decade, (counts.get(decade) ?? 0) + 1)
-  }
-  return [...counts]
-    .map(([decade, count]) => ({ decade, count }))
-    .sort((a, b) => a.decade - b.decade)
-}
-
-/** Most films wins; a tie goes to the more recent decade. */
-function getFavoriteDecade(decades) {
-  return decades.reduce((best, item) => (!best || item.count >= best.count ? item : best), null)
-}
-
 const pickFilm = (entry) =>
   entry && {
     title: entry.title,
@@ -171,7 +154,6 @@ export function getStats(entries, year, details = null, reviews = []) {
   const datedFilms = films.filter((film) => film.year !== null)
   const months = countBy(inYear, 12, (entry) => entry.watched.month)
   const weekdays = countBy(inYear, 7, (entry) => entry.watched.weekday)
-  const decades = getDecades(films)
 
   const ranked = rankFilms(inYear, isRewatch).map((film) => {
     const released = details?.[filmKey(film.title, film.year)]?.released
@@ -179,6 +161,7 @@ export function getStats(entries, year, details = null, reviews = []) {
   })
   const stats = {
     year,
+    yearTurn: new Set(history.map((entry) => entry.watched.year)).size - 1, // the diary's years before this one
     totalEntries: inYear.length,
     uniqueFilms: films.length,
     months,
@@ -195,8 +178,6 @@ export function getStats(entries, year, details = null, reviews = []) {
       films: getRewatchedFilms(rewatches),
       mostRewatched: getMostRewatched(rewatches, history),
     },
-    decades,
-    favoriteDecade: getFavoriteDecade(decades),
     olderFilmShare: datedFilms.length
       ? datedFilms.filter((film) => year - film.year >= OLDER_FILM_AGE).length / datedFilms.length
       : null,

@@ -1,6 +1,6 @@
 .card-year-reviews { container-type: size; }
 .year-reviews { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqh; text-align: center; }
-.year-reviews-total { flex: none; display: grid; gap: 1cqh; justify-items: center; }
+.year-reviews-total { flex: none; display: grid; justify-items: center; }
 .year-reviews .title { margin: 0; font-size: max(1.5rem, min(100cqw / var(--narrow), 8cqh)); white-space: normal; }
 .year-reviews p, .year-reviews h3, .year-reviews blockquote { margin: 0; }
 .year-reviews-dim { color: var(--dim); font-size: clamp(0.875rem, 2.8cqh, 1.25rem); }
@@ -16,14 +16,12 @@
 .year-reviews-entry { min-width: 0; display: flex; align-items: center; gap: 4cqw; text-align: left; }
 .year-reviews-entry .poster { flex: none; width: min(22cqw, 15cqh); }
 .year-reviews-entry .year-reviews-words { flex: 0 1 auto; min-width: 0; }
-[data-running='false'] .year-reviews-entry .focus-in { animation-play-state: paused; }
 /* Until the posters are ready. Animations start when this is lifted. */
 .year-reviews.is-waiting :is(.year-reviews-pair, .year-reviews-single) { visibility: hidden; }
 .year-reviews.is-waiting :is(.year-reviews-pair, .year-reviews-single) * { animation: none; }
 /* The entry fades the poster in; the picture's own fade could set one poster behind the other. */
 .year-reviews .poster img { transition: none; }
 .year-reviews-word { animation: cut-in calc(0.3s * var(--slow)) ease-out var(--at) both; }
-[data-running='false'] .year-reviews-word { animation-play-state: paused; }
 
 @media (min-aspect-ratio: 1/1) {
   .year-reviews { gap: 6cqh; }

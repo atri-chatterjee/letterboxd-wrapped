@@ -52,3 +52,20 @@ test('with only one year there is no dropdown', async ({ page }) => {
   await expect(button(page, 'Play again')).toBeVisible()
   await expect(yearSelect(page)).toHaveCount(0)
 })
+
+test('the last page, and no other, says it is powered by TMDB, below everything else', async ({ page }) => {
+  await importZip(page)
+  await startMovie(page)
+  const credit = page.locator('.tmdb-credit')
+  await expect(credit).toHaveCount(0)
+  await closeToLastPage(page)
+  await expect(credit).toHaveText('Powered by')
+  await expect(credit.getByRole('img', { name: 'TMDB' })).toBeVisible()
+  await expect(credit.locator('a, button')).toHaveCount(0)
+  const { y, height } = await credit.boundingBox()
+  for (const above of [page.locator('.summary-actions'), page.locator('.one-sheet')]) {
+    const box = await above.boundingBox()
+    expect(box.y + box.height).toBeLessThanOrEqual(y)
+  }
+  expect(y + height).toBeLessThanOrEqual(page.viewportSize().height)
+})

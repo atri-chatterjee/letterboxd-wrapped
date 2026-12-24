@@ -1,7 +1,9 @@
-import { BusiestMonth, Decade, Ratings, Streak, Total } from './charts.jsx'
+import { BusiestMonth, Ratings, Streak, Total } from './charts.jsx'
 import Credits from './Credits.jsx'
+import Director from './Director.jsx'
 import { FirstLast, Oldest, Rewatches, TopFilms } from './films.jsx'
-import Genres from './Genres.jsx'
+import Guess from './Guess.jsx'
+import HotTake from './HotTake.jsx'
 import Summary from './Summary.jsx'
 import { MoviegoerType, Opening } from './titles.jsx'
 import Weekday from './Weekday.jsx'
@@ -15,11 +17,12 @@ export const DESIGNS = {
   weekday: Weekday,
   streak: Streak,
   ratings: Ratings,
+  'hot-take': HotTake,
   'top-films': TopFilms,
-  genres: Genres,
+  director: Director,
+  guess: Guess,
   rewatches: Rewatches,
   'year-reviews': YearReviews,
-  decade: Decade,
   oldest: Oldest,
   'first-last': FirstLast,
   type: MoviegoerType,

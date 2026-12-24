@@ -12,7 +12,9 @@ export default defineConfig({
   outputDir: './.results',
   fullyParallel: true,
   workers: 4,
-  reporter: 'list',
+  forbidOnly: Boolean(process.env.CI),
+  // On GitHub, also a report to download when something fails.
+  reporter: process.env.CI ? [['list'], ['html', { outputFolder: './report', open: 'never' }]] : 'list',
   timeout: 90_000,
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [

@@ -1,4 +1,4 @@
-/** The shared speed setting: the movie takes this many times as long as its timings are written. */
+/** The shared speed setting: animations take this many times as long as their timings are written. */
 export const SLOW = 7 / 6
 
 /** How fast the card fades between slides. It answers Previous and Next, so SLOW leaves it alone. */

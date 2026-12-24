@@ -91,7 +91,6 @@ export function getReviewStats(reviews, year, details = null) {
     .reduce((best, review) => (!best || compare(review, best) < 0 ? review : best), null)
   return {
     count: inYear.length,
-    words: inYear.reduce((sum, { words }) => sum + words, 0),
     longest,
     shortest,
     byFilm: Object.fromEntries(byFilm),

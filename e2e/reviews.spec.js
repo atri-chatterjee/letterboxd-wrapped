@@ -1,6 +1,6 @@
 import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
 
-/** Starts the movie and goes on with Next to the slide before the reviews, leaving it running. */
+/** Starts the movie and goes on with Next to the slide before the reviews. */
 async function upToReviews(page, options) {
   const cards = await expectedCards(await importZip(page, options))
   const at = cards.findIndex((card) => card.id === 'year-reviews')
@@ -44,7 +44,7 @@ test('two reviews: both posters together, then the shortest and the longest, wor
   await watchReviews(page)
   await button(page, 'Next').click()
   await onCard(page, 'year-reviews')
-  // Before the slide moves on by itself.
+  // All of it is in within a few seconds.
   await page.waitForFunction(allShown, null, { timeout: 5800 })
 
   const [shortest, longest] = await page.evaluate(() => window.reviews)

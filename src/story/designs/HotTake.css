@@ -1,0 +1,25 @@
+/* Hottest take: the poster beside the two ratings, or above them on a narrow screen. */
+.hot-take { width: 100%; height: 100%; display: grid; grid-template: auto auto / minmax(0, 1fr); align-content: center; justify-items: center; gap: 5cqh; text-align: center; }
+.hot-take h2 { font: 400 min(9cqh, 7.6cqw, 3.5rem) / 1.15 var(--title-font); }
+.hot-take-body { max-width: 100%; display: flex; align-items: center; justify-content: center; gap: 4cqw; }
+.hot-take .poster { width: min(36cqh, 24cqw, 22rem); }
+.hot-take-words { min-width: 0; max-width: 34rem; display: grid; gap: 3cqh; text-align: left; }
+.hot-take h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; font: 400 clamp(1.25rem, min(6cqh, 3.4cqw), 2.75rem) / 1.2 var(--title-font); }
+.hot-take h3[data-long='true'] { font-size: clamp(1.125rem, min(4.6cqh, 2.6cqw), 2rem); }
+.hot-take dl { display: grid; gap: 0.5rem; }
+.hot-take dl > div { display: grid; grid-template-columns: 7.5em auto; align-items: center; column-gap: 0.75em; font-size: clamp(0.875rem, 1.4vw, 1.25rem); font-weight: 600; }
+.hot-take dt { text-align: left; }
+.hot-take dd { font-size: 1.8em; line-height: 1.2; letter-spacing: 0.04em; white-space: nowrap; color: var(--green); }
+.hot-take dl > div + div { color: var(--dim); }
+.hot-take dl > div + div dd { color: inherit; }
+.hot-take .focus-in { animation-delay: calc(var(--at, 0s) / var(--pace)); }
+
+@container (max-aspect-ratio: 1/1) {
+  .hot-take { gap: 2.5cqh; }
+  .hot-take-body { flex-direction: column; gap: 2cqh; }
+  .hot-take .poster { width: min(23cqh, 46cqw, 20rem); }
+  .hot-take-words { justify-items: center; gap: 1.5cqh; text-align: center; }
+  .hot-take h3 { -webkit-line-clamp: 3; font-size: clamp(1.25rem, 6.4cqw, 2.25rem); }
+  .hot-take h3[data-long='true'] { font-size: clamp(1.0625rem, 4.8cqw, 1.75rem); }
+  .hot-take dl { gap: 0.25rem; }
+}

@@ -4,7 +4,6 @@ import { button, expect, expectedCards, importZip, onCard, startMovie, test } fr
 /** Goes through the slides with Next, running `check` on each once it is up. */
 async function everySlide(page, cards, check) {
   await startMovie(page)
-  await button(page, 'Pause').click()
   for (const [i, { id }] of cards.entries()) {
     await onCard(page, id)
     await expect(page.locator(`.card-${id}`)).toHaveCSS('opacity', '1')
@@ -37,7 +36,6 @@ for (const lookup of ['error', 'offline']) {
 
     test('every slide still shows, down to the picture', async ({ page }) => {
       const cards = await expectedCards(await importZip(page), { lookup })
-      expect(cards.map((card) => card.id)).not.toContain('genres')
       await everySlide(page, cards, async (card, id) => {
         await expect(card, `${id} is empty`).not.toBeEmpty()
         await expect.poll(() => card.evaluate((root) => [...root.querySelectorAll('img')].filter((img) => img.complete && !img.naturalWidth).length)).toBe(0)

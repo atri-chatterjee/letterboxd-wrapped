@@ -4,6 +4,8 @@ import {
   averageText, dayName, joinAnd, monthName, plural, starsText, weekdayName,
 } from './format.js'
 import { excerpt } from '../data/reviews.js'
+import { QUESTIONS } from './guess.js'
+import { getHotTakeLine } from '../stats/hotTake.js'
 
 const TEXT = {
   opening: (s) => ({ title: String(s.year), subtitle: 'Your year in film.' }),
@@ -49,6 +51,8 @@ const TEXT = {
     }
   },
 
+  'hot-take': ({ hotTake }) => ({ title: 'Your hottest take', film: hotTake.film, subtitle: getHotTakeLine(hotTake) }),
+
   'top-films': (s) => ({
     list: s.topReleases.map((film) => ({
       label: film.title,
@@ -59,23 +63,34 @@ const TEXT = {
   }),
 
   'year-reviews': (s) => {
-    const { count, words, shortest, longest, ofTopFilm } = s.reviews
+    const { count, shortest, longest, ofTopFilm } = s.reviews
     const amount = (n, one) => `${n.toLocaleString('en-US')} ${n === 1 ? one : `${one}s`}`
     const entry = (review, length, quote = excerpt(review.text)) =>
       ({ film: { title: review.title, year: review.year }, length, quote })
-    // With one review the total already says how long it is. The top films card may have quoted it too.
+    // A lone review has no length to compare. The top films card may have quoted it too.
     const quoted = hasTopReview(s) && filmKey(ofTopFilm.title, ofTopFilm.year) === filmKey(longest.title, longest.year) &&
       ofTopFilm.text === longest.text
     return {
       title: `You wrote ${amount(count, 'review')}`,
-      total: amount(words, 'word'),
       reviews: shortest
         ? [entry(shortest, `Shortest, ${amount(shortest.words, 'word')}`), entry(longest, `Longest, ${amount(longest.words, 'word')}`)]
         : [entry(longest, null, quoted ? null : undefined)],
     }
   },
 
-  genres: () => ({ subtitle: 'Your top films, one per genre.' }),
+  guess: ({ guess, year }) => ({
+    title: 'Guess first',
+    question: QUESTIONS[guess.kind].text(guess, year),
+    subtitle: QUESTIONS[guess.kind].named ? 'Tap a director' : 'Tap a poster',
+    right: 'Yes, you got it!',
+    wrong: `Good guess, but it was ${excerpt(guess.choices[guess.answer].title, 80)}`.replace(/(?<![.!?…])$/, '.'),
+  }),
+
+  director: ({ director: { name, count } }) => ({
+    title: 'Your director of the year',
+    name,
+    subtitle: `You watched ${count} films by them.`,
+  }),
 
   rewatches: ({ rewatches: { count, films, mostRewatched } }) => ({
     title: plural(count, 'rewatch', 'rewatches'),
@@ -87,11 +102,6 @@ const TEXT = {
       : films.length === 1
         ? `You went back to ${films[0].title}.`
         : 'Some films were worth seeing again.',
-  }),
-
-  decade: ({ favoriteDecade: { decade, count } }) => ({
-    title: `The ${decade}s`,
-    subtitle: `Your favorite decade. ${count} of your films came out then.`,
   }),
 
   oldest: ({ oldestFilm }) => ({

@@ -1,0 +1,48 @@
+/* One question and three posters, or photos with names. */
+.guess { --poster: min(26cqw, 30cqh, 15rem); width: 100%; display: grid; justify-items: center; gap: clamp(0.75rem, 3cqh, 1.75rem); text-align: center; }
+.guess-title { font: 400 clamp(2rem, 8cqh, 4rem) / 1.05 var(--title-font); }
+.guess-question { font-weight: 600; font-size: clamp(1rem, 2.6cqh, 1.375rem); line-height: 1.4; text-wrap: balance; }
+.guess-choices { display: flex; justify-content: center; gap: clamp(0.75rem, 3cqw, 2rem); margin: 0; padding: 0; list-style: none; }
+.guess-choices li { animation-delay: calc(var(--at) / var(--pace)); }
+.guess-choices button { position: relative; display: block; padding: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.guess-choices button[aria-disabled] { cursor: default; }
+.guess-choices .poster { width: var(--poster); }
+.guess-picture { position: relative; display: block; }
+/* A director's name, under the photo and clear of the badge. */
+.guess-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: var(--poster); margin-top: 1.125rem; font-weight: 600; font-size: clamp(0.8125rem, 2.2cqh, 1.125rem); line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+.guess-choices[data-named] { align-items: flex-start; }
+.guess-choices button:focus-visible { outline-offset: 10px; }
+
+/* After the tap only the answer is green and named. A wrong pick is outlined in red, and the third steps back.
+   The red is brighter than --velvet, which hardly shows on the dark. */
+.guess-choices button[data-picked] .poster { outline: 3px solid #e5383b; outline-offset: 4px; }
+.guess-choices button[data-mark='right'] .poster { outline: 3px solid var(--green); outline-offset: 4px; }
+.guess-choices button[data-mark='other']:not([data-picked]) .poster { opacity: 0.4; }
+.guess-tick { position: absolute; left: 50%; bottom: -0.875rem; translate: -50% 0; padding: 0.125rem 0.5rem; border-radius: 1rem; background: var(--green); color: #fff; font-weight: 700; font-size: 0.875rem; line-height: 1.5; white-space: nowrap; animation: cut-in calc(0.3s / var(--pace)) ease-out; }
+
+/* The line under the posters: quiet as a hint, plain to see as the result. It holds the room of the longest result, so nothing moves. */
+.guess-line { min-height: 2.8em; display: grid; justify-items: center; align-items: center; overflow-wrap: anywhere; }
+.guess-line span { grid-area: 1 / 1; }
+.guess-room { visibility: hidden; font-weight: 700; } /* as heavy as the result, or it would wrap differently */
+.guess-line[data-answered='false'] { opacity: 0.7; font-weight: 400; }
+.guess-line[data-answered='true'] { font-weight: 700; }
+
+/* A phone on its side: the posters get the height the words leave, less room for the outlines and the
+   badge under the answer, so neither touches the result. */
+@media (max-height: 500px) {
+  .card-guess { --pad: 0.25rem; gap: 0.5rem; }
+  .guess { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+  .guess-title { flex: none; font-size: 1.75rem; }
+  .guess-question { flex: none; font-size: 1rem; }
+  .guess-choices { flex: 1 1 0; min-height: 0; width: 100%; align-items: center; container-type: size; }
+  .guess-choices .poster { width: min(100cqw / 3 - 2rem, (100cqh - 1.75rem) / 1.5, 10rem); }
+  /* Too low for names under the photos, so each name goes beside its own, and the photos stay a fair size. */
+  .guess-choices[data-named] { align-items: center; }
+  .guess-choices[data-named] button { display: grid; grid-template-columns: auto minmax(0, 9rem); align-items: center; gap: 1.75rem; }
+  .guess-choices[data-named] .poster { width: min((100cqh - 1.75rem) / 1.5, 8rem); }
+  .guess-name { width: auto; margin: 0; font-size: 0.8125rem; text-align: left; -webkit-line-clamp: 4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guess-choices li, .guess-tick { animation: none; }
+}

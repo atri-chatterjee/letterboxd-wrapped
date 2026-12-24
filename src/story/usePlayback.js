@@ -1,19 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-const HOLD_MS = 250
 const BACK_ZONE = 1 / 3 // the left third of the screen goes back
 
 const isControl = (target) => target.closest?.('button, a, input, select') != null
-
-function usePageHidden() {
-  const [hidden, setHidden] = useState(document.hidden)
-  useEffect(() => {
-    const update = () => setHidden(document.hidden)
-    document.addEventListener('visibilitychange', update)
-    return () => document.removeEventListener('visibilitychange', update)
-  }, [])
-  return hidden
-}
 
 /** Index of the countdown, which plays before the first card. */
 export const COUNTDOWN = -1
@@ -23,32 +12,39 @@ export const LAST = Infinity
 
 export const jumpToLast = (now) => ({ index: LAST, run: now.run + 1 })
 
-/** Moves one step, staying put at either end. Going back never returns to the countdown. */
+/**
+ * Moves one step, staying put at either end. Going back never returns to the countdown.
+ * `skipped` is a position to pass over, a list of them, or null.
+ */
 export function movePosition(now, step, cardCount, skipped = null) {
   if (now.index === COUNTDOWN && step < 0) return now
   let next = Math.max(0, Math.min(now.index, cardCount - 1) + step)
-  if (next === skipped) next += step
-  return next >= cardCount ? now : { index: next, run: now.run + 1 }
+  while (next === skipped || skipped?.includes?.(next)) next += step
+  return next < 0 || next >= cardCount ? now : { index: next, run: now.run + 1 }
 }
 
 /**
- * Position and pausing for the story: tap the sides, hold to pause, arrow keys,
- * space, Escape (calls onClose, which gets `finish`). `run` changes on every move, so a card's timer can restart.
+ * Position in the story. Only the viewer moves it: a click or tap (the left third goes back), the arrow
+ * keys, space, or Escape (calls onClose, which gets `finish`). `getSkipped` is asked at each move for the
+ * cards to pass over. `run` changes on every move.
  */
-export function usePlayback(cardCount, onClose, startIndex = 0, skipped = null) {
-  const [{ index, run }, setPosition] = useState({ index: startIndex, run: 0 })
-  const [paused, setPaused] = useState(false)
-  const [held, setHeld] = useState(false)
-  const hidden = usePageHidden()
-  const press = useRef(null)
+export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () => null) {
+  const [{ index, run, step: stepped = 0 }, setPosition] = useState({ index: startIndex, run: 0 })
 
   const go = useCallback(
-    (step) => setPosition((now) => movePosition(now, step, cardCount, skipped)),
-    [cardCount, skipped],
+    (step) => {
+      const skipped = getSkipped()
+      setPosition((now) => {
+        const next = movePosition(now, step, cardCount, skipped)
+        return next === now ? now : { ...next, step } // a jump carries none
+      })
+    },
+    [cardCount, getSkipped],
   )
+  /** Ends the countdown, unless the viewer has already gone past it. */
+  const begin = useCallback(() => setPosition((now) => (now.index === COUNTDOWN ? { index: 0, run: now.run + 1 } : now)), [])
   const restart = useCallback(() => setPosition((now) => ({ index: 0, run: now.run + 1 })), [])
   const finish = useCallback(() => setPosition(jumpToLast), [])
-  const togglePaused = useCallback(() => setPaused((now) => !now), [])
 
   useEffect(() => {
     const onKey = (event) => {
@@ -58,38 +54,17 @@ export function usePlayback(cardCount, onClose, startIndex = 0, skipped = null) 
       else if (event.key === 'ArrowLeft') go(-1)
       else if (event.key === 'Escape') onClose(finish)
       else if (event.key === ' ' && !isControl(event.target)) {
-        event.preventDefault()
-        if (!event.repeat) togglePaused()
+        event.preventDefault() // it would scroll
+        if (!event.repeat) go(1)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, onClose, finish, togglePaused])
+  }, [go, onClose, finish])
 
-  // Releases are caught on the window, so a hold always ends wherever it finishes.
-  useEffect(() => {
-    const release = (event) => {
-      if (press.current?.pointerId !== event.pointerId) return
-      const { time } = press.current
-      press.current = null
-      setHeld(false)
-      if (event.type === 'pointerup' && event.timeStamp - time < HOLD_MS) {
-        go(event.clientX < window.innerWidth * BACK_ZONE ? -1 : 1)
-      }
-    }
-    window.addEventListener('pointerup', release)
-    window.addEventListener('pointercancel', release)
-    return () => {
-      window.removeEventListener('pointerup', release)
-      window.removeEventListener('pointercancel', release)
-    }
-  }, [go])
-
-  const onPointerDown = (event) => {
-    if (!event.isPrimary || event.button !== 0 || isControl(event.target)) return
-    press.current = { pointerId: event.pointerId, time: event.timeStamp }
-    setHeld(true)
+  const onClick = (event) => {
+    if (!isControl(event.target)) go(event.clientX < window.innerWidth * BACK_ZONE ? -1 : 1)
   }
 
-  return { index: Math.min(index, cardCount - 1), run, go, restart, finish, paused, togglePaused, running: !paused && !held && !hidden, onPointerDown }
+  return { index: Math.min(index, cardCount - 1), run, stepped, go, begin, restart, finish, onClick }
 }

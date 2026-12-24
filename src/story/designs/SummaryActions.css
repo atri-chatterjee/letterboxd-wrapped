@@ -1,6 +1,7 @@
-/* The last card has no row of controls below it, so on small screens it uses that space. */
+/* The last card has no row of controls below it, so on small screens it uses that space, all but
+   enough at the bottom for the TMDB line. */
 @media (max-aspect-ratio: 1/1), (max-height: 30rem) {
-  .story .card-summary { padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom)); }
+  .story .card-summary { padding-bottom: calc(max(var(--pad), 1rem) + env(safe-area-inset-bottom)); }
 }
 
 .summary-side { display: grid; gap: clamp(0.75rem, 4cqh, 2rem); }
@@ -62,3 +63,6 @@
 @media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
   .summary .summary-side .title { max-width: none; font-size: 2rem; }
 }
+
+/* Phones have a down arrow under the last card. */
+.story[data-swipe] .card-summary { padding-bottom: calc(3.25rem + env(safe-area-inset-bottom)); }
