@@ -202,8 +202,10 @@ html:has(.story[data-swipe]), html:has(.story[data-swipe]) body { overscroll-beh
 .arrive-picture { animation: arrive calc(0.964s / var(--pace)) cubic-bezier(0.2, 0.7, 0.2, 1) calc((0.129s + var(--after, 0s)) / var(--pace)) backwards; }
 .arrive-head { animation: arrive-head calc(0.579s / var(--pace)) cubic-bezier(0.2, 0.7, 0.2, 1) calc((0.643s + var(--after, 0s)) / var(--pace)) backwards; }
 .arrive-small { animation: arrive-small calc(0.45s / var(--pace)) ease-out calc((1.221s + var(--after, 0s)) / var(--pace)) backwards; }
-/* Gone back to: already finished. */
-.card[data-back] :is(.arrive-picture, .arrive-head, .arrive-small, .arrive-picture *) { animation: none; }
+/* Gone back to: already finished. Every animation starts long past its end, so it rests on its last frame.
+   The persona's spin and flashes are loops, not openings, and keep going. */
+.card[data-back] *:not(.star, .flash), .card[data-back]::before, .card[data-back]::after { animation-delay: -1000s !important; }
+.card[data-back] :is(.poster, .poster img) { transition: none !important; }
 
 /* Countdown: a film leader. --sweep is one turn of the clock hand per number. */
 @property --sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

@@ -1,12 +1,12 @@
-import { detailsOf, isPending, rankDirectors, yearFilms } from '../data/directors.js'
+import { detailsOf, isPending, rankDirectors, shownFilms, yearFilms } from '../data/directors.js'
 
 const AT_LEAST = 3 // different films, to be the actor of the year
 
 /**
  * The actor of the year as { id, name, photo, count, films, tied }, or null: of those with a photo, the one in
  * the most different films, at least three; then the highest average rating, then the latest watch. Only a
- * film's first five cast members are known. `tied` says someone else was in as many. `films` are in the order
- * last watched. Null while any film is still being looked up. No card shows this yet.
+ * film's first five cast members are known. `tied` says someone else was in as many. `films` are best
+ * rated first. Null while any film is still being looked up. No card shows this yet.
  */
 export function pickActor(credits, posters, found = {}, broken = new Set()) {
   const films = yearFilms(credits)
@@ -24,8 +24,6 @@ export function pickActor(credits, posters, found = {}, broken = new Set()) {
     photo,
     count: best.films.length,
     tied: everyone.some((other) => other !== best && other.films.length === best.films.length),
-    films: best.films
-      .toSorted((a, b) => a.watchedDate.localeCompare(b.watchedDate))
-      .map(({ key, title, year }) => ({ title, year, poster: posters[key]?.poster ?? null })),
+    films: shownFilms(best.films, posters),
   }
 }

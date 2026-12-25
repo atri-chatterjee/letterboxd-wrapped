@@ -45,7 +45,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
   // The guess card's choices are taken as it opens, and stay. From then on it is the one question of this
   // play, so going back asks it again. Playing again asks the next one.
   const [last, setLast] = useState(loadAsked) // as it was when this play began
-  const [opened, setOpened] = useState(null) // { run, ask, guess }
+  const [opened, setOpened] = useState(null) // { run, ask, guess, picked }
   // Only the guess card is still open to change: a question that can't be asked yet gives way to another.
   const before = reached.current.cards.slice(0, reached.current.count)
   const passed = [...passedKinds(before), ...seen.current]
@@ -80,7 +80,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
     const { ask } = cards[index]
     const same = opened?.ask === ask && opened.guess && stillHolds(stats, opened.guess)
     const guess = same ? opened.guess : getGuess(stats, ask, last.date)
-    setOpened({ run, ask: guess ? ask : opened?.ask, guess })
+    // An answer already given stays with its question.
+    setOpened({ run, ask: guess ? ask : opened?.ask, guess, picked: same ? opened.picked : null })
   }
   // Only a question that has been on screen counts as asked.
   const asked = guessing && opened?.run === run ? opened.guess : null
@@ -139,7 +140,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
   )
   const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
   const tease = Design && stats ? getTease(card.id, stats) : null
-  const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} guess={opened?.guess} finished={finished} />
+  const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} finished={finished}
+    guess={opened?.guess} picked={opened?.picked} onPick={(picked) => setOpened((now) => ({ ...now, picked }))} />
 
   return (
     <div
@@ -185,7 +187,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
             onAnimationComplete={(name) => { if (name === 'here') setArrived(run) }}
           >
             {counting ? <Countdown onDone={begin} /> : Design && (tease
-              ? <Reveal id={card.id} line={tease} seen={teased.current} still={reducedMotion}>{draw}</Reveal>
+              ? <Reveal id={card.id} line={tease} seen={teased.current} still={reducedMotion} back={stepped < 0}>{draw}</Reveal>
               : draw())}
           </motion.section>
         </AnimatePresence>

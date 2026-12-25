@@ -151,34 +151,33 @@ describe('cards reached in a playing story', () => {
 
   it('keep their places while the guess card moves ahead', () => {
     const before = [...list('opening', 'ratings'), asking('first'), ...list('first-last')]
-    const now = [...list('opening', 'ratings'), asking('hot-take'), ...list('hot-take', 'first-last', 'summary')]
-    expect(ids(keepReached(before, 2, now))).toEqual(['opening', 'ratings', 'guess hot-take', 'hot-take', 'first-last', 'summary'])
+    const now = [...list('opening', 'ratings'), asking('hot-take'), ...list('tickets', 'first-last', 'summary')]
+    expect(ids(keepReached(before, 2, now))).toEqual(['opening', 'ratings', 'guess hot-take', 'tickets', 'first-last', 'summary'])
     expect(ids(keepReached([], 0, list('opening', 'total')))).toEqual(['opening', 'total'])
   })
 
   it('never add a second guess card once one has been reached', () => {
-    const before = [...list('opening'), asking('hot-take'), ...list('hot-take', 'top-films')]
-    const now = [...list('opening', 'hot-take'), asking('first'), ...list('top-films', 'summary')]
-    expect(ids(keepReached(before, 3, now))).toEqual(['opening', 'guess hot-take', 'hot-take', 'top-films', 'summary'])
+    const before = [...list('opening'), asking('hot-take'), ...list('ratings', 'top-films')]
+    const now = [...list('opening', 'ratings'), asking('first'), ...list('top-films', 'summary')]
+    expect(ids(keepReached(before, 3, now))).toEqual(['opening', 'guess hot-take', 'ratings', 'top-films', 'summary'])
   })
 
   it('know which cards give an answer away', () => {
-    expect(['hot-take', 'director', 'top-films', 'summary', 'first-last', 'credits', 'total'].map(answersShownBy))
+    expect(['ratings', 'director', 'top-films', 'summary', 'first-last', 'credits', 'total'].map(answersShownBy))
       .toEqual([['hot-take'], ['director'], [], [], ['first'], ['first'], []])
   })
 
   it('rule out a question once its answer has been reached', () => {
     expect(passedKinds(list('opening', 'streak'))).toEqual([])
-    // A question without a slide of its own is too late once the story is where it would go.
-    expect(passedKinds(list('opening', 'ratings'))).toEqual(['date'])
-    expect(passedKinds(list('opening', 'ratings', 'hot-take', 'top-films'))).toEqual(['hot-take', 'date', 'lowest'])
+    // All three go right before the ratings, so none can be added once it is reached.
+    expect(passedKinds(list('opening', 'ratings'))).toEqual(['hot-take', 'date', 'lowest'])
     expect(passedKinds(list('opening'))).toEqual([])
   })
 
   it('put the one guess card where its question goes', () => {
-    const cards = list('opening', 'streak', 'ratings', 'hot-take', 'top-films', 'director', 'first-last')
+    const cards = list('opening', 'streak', 'ratings', 'top-films', 'director', 'first-last')
     const at = (ask) => { const placed = ids(placeGuess(cards, ask)); return placed[placed.indexOf(`guess ${ask}`) + 1] }
-    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['hot-take', 'ratings', 'director', 'hot-take', 'first-last'])
+    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['ratings', 'ratings', 'director', 'ratings', 'first-last'])
     expect(ids(placeGuess(placeGuess(cards, 'date'), 'first')).filter((id) => id.startsWith('guess'))).toEqual(['guess first'])
     expect(ids(placeGuess(cards, null))).toEqual(ids(cards))
     // Without the slide that answers it, there is nothing to guess ahead of; the lowest rated needs no slide.

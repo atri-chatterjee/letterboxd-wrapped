@@ -10,6 +10,7 @@ test('one slide tells the month and the day, then the streak has its own', async
     await onCard(page, id)
   }
   const halves = page.locator('.month-day > section')
+  await expect(halves).toHaveCount(2) // the slide before may still be fading out
   await expect(halves.locator('h2')).toHaveCount((await halves.count()))
   await expect(halves.first()).toContainText('busiest month')
   await expect(page.locator('.month-day .month')).toHaveCount(12)

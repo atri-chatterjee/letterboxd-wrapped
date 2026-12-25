@@ -14,8 +14,7 @@ const CARDS = [
   { id: 'total', when: () => true },
   { id: 'month-day', when: (s) => showsMonth(s) || showsDay(s) },
   { id: 'streak', when: (s) => s.longestStreak.length >= 2 },
-  { id: 'ratings', when: (s) => s.ratings.count >= 3 },
-  { id: 'hot-take', when: (s) => Boolean(s.hotTake) || (s.ratedPending && s.rankedFilms.length >= 1), unready: (s) => !s.hotTake },
+  { id: 'ratings', when: (s) => s.ratings.count >= 1 }, // with the hottest take, when there is one
   { id: 'tickets', when: (s) => getTicketFilms(s).length > 0, unready: (s) => !getTickets(s).length },
   { id: 'top-films', when: (s) => s.topReleases.length >= 3 },
   { id: 'director', when: (s) => Boolean(s.director || s.actor || (s.peoplePending && s.uniqueFilms >= 2)), unready: (s) => !(s.director || s.actor) },

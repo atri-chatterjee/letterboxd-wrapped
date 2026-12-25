@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
 
 const shot = async (page, name, size) => {
   if (!process.env.SHOTS) return
@@ -49,6 +49,47 @@ async function midFlip(page, ticket, size) {
   await page.locator('.ticket[data-turned]').evaluate((button) => button.turns.forEach((turn) => turn.finish()))
 }
 
+/** Holds every animation of the slide at one moment. */
+const hold = (page, time) => page.evaluate((time) => document.querySelector('.ticket-table').getAnimations({ subtree: true })
+  .forEach((animation) => { animation.pause(); animation.currentTime = time }), time)
+
+/**
+ * Turns number 1 and holds the burst at moments along the way: the stubs stay behind the ticket, take no
+ * taps and make nothing scroll. Then lets it finish, and it leaves nothing behind.
+ */
+async function midBurst(page, ticket, size) {
+  // Clicked and held in one go, so a slow machine can't finish the burst first.
+  await ticket.evaluate(async (button) => {
+    button.click()
+    await new Promise((done) => setTimeout(done))
+    document.querySelector('.ticket-table').getAnimations({ subtree: true }).forEach((animation) => animation.pause())
+  })
+  await expect(page.locator('.ticket-stub')).toHaveCount(34)
+  for (const time of [400, 1100, 1600, 2000]) {
+    await hold(page, time)
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/burst${time}-${size}.png` })
+    const wrong = await page.evaluate(() => {
+      const found = []
+      const at = (element, x, y) => element.contains(document.elementFromPoint(x, y))
+      const middle = (element) => { const b = element.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] }
+      const first = document.querySelector('.ticket[data-rank="1"]')
+      const { left, top, width, height } = first.getBoundingClientRect()
+      // Stubs take taps nowhere, so they are asked for them, to see what lies on top.
+      document.querySelectorAll('.ticket-stub').forEach((stub) => { stub.style.pointerEvents = 'auto' })
+      if (width > 8) for (const x of [0.2, 0.5, 0.8]) for (const y of [0.2, 0.5, 0.8]) if (!at(first, left + width * x, top + height * y)) found.push(`a stub over the poster at ${x} ${y}`)
+      document.querySelectorAll('.ticket-stub').forEach((stub) => { stub.style.pointerEvents = '' })
+      for (const button of document.querySelectorAll('.story button:not(.ticket):not(.pack):not([disabled])')) if (!at(button, ...middle(button))) found.push(`covered: ${button.ariaLabel}`)
+      const card = document.querySelector('.card')
+      card.scrollTo(99, 99)
+      if (card.scrollTop || card.scrollLeft || scrollX || scrollY) found.push('it scrolls')
+      return found
+    })
+    expect(wrong, `at ${time} ms`).toEqual([])
+  }
+  await page.evaluate(() => document.querySelector('.ticket-table').getAnimations({ subtree: true }).forEach((animation) => animation.finish()))
+  await expect(page.locator('.ticket-burst')).toHaveCount(0)
+}
+
 /** For the pictures only: a drawn poster per film, each its own color, with its title. */
 const drawn = (page) => page.route('https://image.tmdb.org/**', (route) => {
   const name = decodeURIComponent(route.request().url().split('/').pop().replace('.png', ''))
@@ -92,7 +133,9 @@ for (const [size, viewport] of [['1440', { width: 1440, height: 900 }], ['390', 
     for (const rank of [5, 4, 3, 2, 1]) {
       const down = page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` })
       if (rank === 5) await midFlip(page, down, size)
+      else if (rank === 1) await midBurst(page, down, size)
       else await down.click()
+      if (rank > 1) await expect(page.locator('.ticket-burst')).toHaveCount(0)
       await expect(page.getByRole('button', { name: new RegExp(`^Number ${rank}: \\S`) })).toBeVisible()
       await page.waitForTimeout(700)
       expect(await showing(page)).toEqual([1, 2, 3, 4, 5].filter((other) => other >= rank))
@@ -118,6 +161,114 @@ test('Next always works, and coming back shows the finished slide', async ({ pag
   await expect(page.getByRole('button', { name: /^Tear open/ })).toHaveCount(0)
   await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
 })
+
+/** Answers the lookup with no poster for some films, so fewer get a ticket. */
+const withoutPosters = (page, without) => page.route('**/api/posters', (route) => route.fulfill({
+  json: route.request().postDataJSON().map(({ title, year }) => ({
+    poster: without.includes(title) ? null : `https://image.tmdb.org/t/p/w342/${title.replace(/\W+/g, '_')}.png`,
+    genres: ['Drama'], language: 'en', average: 7, votes: 500, released: year,
+  })),
+}))
+
+/** Goes on until the tickets, whatever comes before them, and waits for the pack. */
+async function arrive(page) {
+  await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
+  while (await page.locator('.story').getAttribute('data-card') !== 'tickets') {
+    const before = await page.locator('.story').getAttribute('data-card')
+    await button(page, 'Next').click()
+    await expect(page.locator('.story')).not.toHaveAttribute('data-card', before)
+    await expect(page.locator('.card')).toHaveCount(1)
+  }
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+}
+
+/** Tears the tickets open and turns all but number 1. */
+async function toNumberOne(page, count) {
+  await arrive(page)
+  await page.getByRole('button', { name: /^Tear open/ }).click()
+  await expect(page.locator('.ticket')).toHaveCount(count)
+  for (let rank = count; rank > 1; rank--) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  return page.getByRole('button', { name: 'Number 1, face down. Turn it over' })
+}
+
+for (const [count, without] of [[3, ['The Long Hallway', 'Paper Lanterns', 'Salt and Static', 'A Quiet Meridian']], [4, ['The Long Hallway', 'Salt and Static', 'A Quiet Meridian']]]) {
+  test(`number 1 bursts with ${count} tickets too`, async ({ page }) => {
+    await withoutPosters(page, without)
+    await importZip(page)
+    await startMovie(page)
+    await midBurst(page, await toNumberOne(page, count), `${count}tickets`)
+    await expect(page.locator('.ticket[data-turned]')).toHaveCount(count)
+  })
+}
+
+test('the burst plays again after Play again, and not on the way back', async ({ page }) => {
+  await importZip(page)
+  await startMovie(page)
+  for (let play = 0; play < 2; play++) {
+    await (await toNumberOne(page, 5)).click()
+    await expect(page.locator('.ticket-stub')).toHaveCount(34)
+    await button(page, 'Next').click() // in the middle of it
+    await onCard(page, 'top-films')
+    await button(page, 'Previous').click()
+    await onCard(page, 'tickets')
+    await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
+    await expect(page.locator('.ticket-burst')).toHaveCount(0)
+    await closeToLastPage(page)
+    await button(page, 'Play again').click()
+    await onCard(page, 'opening', { timeout: 15_000 })
+  }
+})
+
+/**
+ * The least room between the tickets, or the pack, and the line under them; with every animation held at
+ * `time` if given. The pack is cut off at the bottom of its slot.
+ */
+const room = (page, time) => page.evaluate(async (time) => {
+  await new Promise((done) => setTimeout(done))
+  if (time !== undefined) document.querySelector('.tickets').getAnimations({ subtree: true }).forEach((animation) => { animation.pause(); animation.currentTime = time })
+  const bottoms = [...document.querySelectorAll('.ticket')].map((ticket) => ticket.getBoundingClientRect().bottom)
+  const pack = document.querySelector('.pack')
+  if (pack && getComputedStyle(pack).visibility === 'visible') {
+    bottoms.push(Math.min(pack.getBoundingClientRect().bottom, document.querySelector('.pack-slot').getBoundingClientRect().bottom))
+  }
+  const tip = document.querySelector('.ticket-tip').getBoundingClientRect()
+  const arrows = Math.min(...[...document.querySelectorAll('.story-bottom button')].map((arrow) => arrow.getBoundingClientRect().top))
+  return Math.min(tip.top - Math.max(...bottoms), arrows - tip.bottom)
+}, time)
+const finishAll = (page) => page.evaluate(() => document.querySelector('.tickets').getAnimations({ subtree: true }).forEach((animation) => animation.finish()))
+
+// An iPhone's screen is 402 points wide, and Safari's bars leave it less than its 874 of height.
+for (const [width, height] of [[402, 874], [402, 700], [402, 620], [375, 553], [390, 664], [430, 740]]) {
+  for (const [count, without] of [[5, []], [4, ['The Long Hallway', 'Salt and Static', 'A Quiet Meridian']], [3, ['The Long Hallway', 'Paper Lanterns', 'Salt and Static', 'A Quiet Meridian']]]) {
+    test(`nothing touches the line under ${count} tickets at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone sizes')
+      await page.setViewportSize({ width, height })
+      await withoutPosters(page, count === 5 ? ['The Long Hallway'] : without)
+      await importZip(page)
+      await startMovie(page)
+      await arrive(page)
+      const gaps = {}
+      for (const time of [0, 300]) gaps[`pack arriving ${time}`] = await room(page, time)
+      await finishAll(page)
+      gaps.pack = await room(page)
+      await page.getByRole('button', { name: /^Tear open/ }).click()
+      for (const time of [300, 500, 700]) gaps[`tearing ${time}`] = await room(page, time)
+      await finishAll(page)
+      await expect(page.locator('.ticket')).toHaveCount(count)
+      gaps.down = await room(page)
+      // Number 1 keeps the first line, and all the others share the second.
+      expect(await page.locator('.ticket').evaluateAll((tickets) => new Set(tickets.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(2)
+      for (let rank = count; rank > 1; rank--) {
+        await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+        gaps[`turning ${rank}`] = await room(page, 250)
+        await finishAll(page)
+      }
+      await page.getByRole('button', { name: 'Number 1, face down. Turn it over' }).evaluate((button) => button.click())
+      for (const time of [200, 500, 700, 950, 1600, 2000]) gaps[`burst ${time}`] = await room(page, time)
+      for (const [moment, gap] of Object.entries(gaps)) expect(gap, moment).toBeGreaterThanOrEqual(8)
+    })
+  }
+}
 
 test('the tickets can be done with the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keys are for computers')
@@ -146,5 +297,8 @@ test('reduced motion shows the answer at once', async ({ page }) => {
   await startMovie(page)
   await goTo(page, cards, 'tickets')
   await expect(page.locator('.tease')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Tear open/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Tear open/ }).click()
+  for (const rank of [5, 4, 3, 2, 1]) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
+  await expect(page.locator('.ticket-burst')).toHaveCount(0)
 })

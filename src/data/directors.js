@@ -37,6 +37,12 @@ export function yearFilms(credits) {
   return [...films.values()]
 }
 
+/** A person's films as the slide shows them: your best rated first, then the latest watched. */
+export const bestFirst = (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.watchedDate.localeCompare(a.watchedDate)
+
+export const shownFilms = (films, posters) => films.toSorted(bestFirst).map(({ key, title, year, rating, watchedDate }) =>
+  ({ title, year, rating, watchedDate, poster: posters[key]?.poster ?? null }))
+
 /**
  * Everyone with at least two films this year, best first: the most different films, then the
  * highest average rating, then the latest watch. Films without directors here count for nobody.
@@ -87,7 +93,7 @@ export const isPending = (films, posters, found) => films.some(({ key }) =>
 
 /**
  * The director of the year as { id, name, photo, count, films }: the best ranked one with a photo, or null.
- * `films` are in the order last watched, each with its poster's URL if it has one. `pending` is true,
+ * `films` are best rated first (see bestFirst), each with its poster's URL if it has one. `pending` is true,
  * and nobody is named, while any film's answer or directors are still being looked up.
  */
 export function pickDirector(credits, posters, found = {}, broken = new Set()) {
@@ -109,9 +115,7 @@ export function pickDirector(credits, posters, found = {}, broken = new Set()) {
       name,
       photo,
       count: best.films.length,
-      films: best.films
-        .toSorted((a, b) => a.watchedDate.localeCompare(b.watchedDate))
-        .map(({ key, title, year }) => ({ title, year, poster: posters[key]?.poster ?? null })),
+      films: shownFilms(best.films, posters),
     },
   }
 }

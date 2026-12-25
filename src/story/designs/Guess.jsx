@@ -1,19 +1,17 @@
-import { useState } from 'react'
 import Poster from '../../ui/Poster.jsx'
 import { getCardText } from '../cardText.js'
 import { QUESTIONS } from '../guess.js'
 import './Guess.css'
 
-/** One question, three pictures, one tap. The answer then stays until the viewer goes on. */
-export default function Guess({ stats, guess }) {
-  const [picked, setPicked] = useState(null)
+/** One question, three pictures, one tap. The answer then stays for the rest of this play. */
+export default function Guess({ stats, guess, picked, onPick }) {
   const { title, question, subtitle, right, wrong } = getCardText('guess', { ...stats, guess })
   const answered = picked !== null
   const { named } = QUESTIONS[guess.kind]
   const pick = (i, event) => {
     // A tap or click leaves no focus ring round the outline. A key press (detail 0) keeps it.
     if (event.detail) event.currentTarget.blur()
-    if (!answered) setPicked(i)
+    if (!answered) onPick(i)
   }
   return (
     <>

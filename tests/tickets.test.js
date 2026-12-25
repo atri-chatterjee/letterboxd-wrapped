@@ -3,7 +3,7 @@ import { withPosters } from '../src/data/posters.js'
 import { getStats } from '../src/stats/getStats.js'
 import { getCards, getUnready } from '../src/story/cards.js'
 import { getCardText, getTease } from '../src/story/cardText.js'
-import { getTickets } from '../src/story/tickets.js'
+import { getStubs, getTickets } from '../src/story/tickets.js'
 import { diary } from './helpers.js'
 
 /** Films A to G of 2026, a month apart, A rated best. */
@@ -47,5 +47,21 @@ describe('the tickets', () => {
     expect(getTease('rewatches', statsFor([...rows(), ['2026-08-01', 'A', '2026', '5', 'Yes']]))).toBe("One film wouldn't let you go.")
     expect(getTease('total', statsFor(rows()))).toBeNull()
     expect(getCardText('tickets', statsFor(rows())).title).toBe('Your top five')
+  })
+})
+
+describe('the stubs behind number 1', () => {
+  it('burst the same way every time', () => {
+    expect(getStubs()).toHaveLength(34)
+    expect(getStubs()).toEqual(getStubs())
+  })
+
+  it('are all gone by the time the ticket settles, and fall after flying out', () => {
+    for (const { delay, y, y2, width } of getStubs()) {
+      expect(delay).toBeGreaterThanOrEqual(0.72)
+      expect(delay + 1.2).toBeLessThanOrEqual(2)
+      expect(y2).toBeGreaterThan(y)
+      expect(width).toBeLessThan(0.25)
+    }
   })
 })

@@ -49,8 +49,8 @@ function quietDays({ credits, firstFilm, lastFilm, longestStreak: { length, days
  */
 export const QUESTIONS = {
   'hot-take': {
-    slide: 'hot-take',
-    shownBy: ['hot-take'],
+    slide: 'ratings',
+    shownBy: ['ratings'],
     text: () => 'Which film did you disagree with everyone on?',
     waits: (s) => s.ratedPending && s.rankedFilms.length >= 3,
     ask: (s) => {
@@ -98,7 +98,7 @@ export const QUESTIONS = {
     },
   },
   lowest: {
-    before: 'hot-take',
+    before: 'ratings',
     shownBy: [],
     text: () => 'Which film did you rate the lowest?',
     waits: (s) => s.ratedPending && s.rankedFilms.length >= 3,
@@ -106,7 +106,7 @@ export const QUESTIONS = {
       const rated = s.rankedFilms.filter((film) => film.rating !== null)
       const least = Math.min(...rated.map((film) => film.rating))
       const lowest = rated.filter((film) => film.rating === least)
-      // Not the hottest take, which its slide is about to show with its stars.
+      // Not the hottest take, which the next slide is about to show with its stars.
       if (s.ratedPending || lowest.length !== 1 || (s.hotTake?.film && keyOf(s.hotTake.film) === keyOf(lowest[0]))) return null
       const higher = rated.filter((film) => film.rating >= least + 0.5)
       const [answer, ...wrong] = known(s, [lowest[0], ...higher])

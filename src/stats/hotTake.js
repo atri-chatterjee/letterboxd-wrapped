@@ -2,8 +2,6 @@ import { filmKey } from '../data/parseDiary.js'
 
 const FEWEST_VOTES = 200 // fewer, and the average says little about what people think
 const SMALLEST_GAP = 1 // stars
-const BIG_GAP = 2 // stars
-const LOVED = 4 // a rating that counts as having loved a film
 
 /**
  * Pure: every rated film that can be compared with what others thought, as
@@ -27,15 +25,4 @@ export function pickHotTake(ratedFilms, answers) {
   const gap = (take) => Math.abs(take.rating - take.everyone)
   return getTakes(ratedFilms, answers).filter((take) => gap(take) >= SMALLEST_GAP)
     .sort((a, b) => gap(b) - gap(a) || b.votes - a.votes)[0] ?? null
-}
-
-/** The line under the film, by who liked it more and by how much. */
-export function getHotTakeLine({ rating, everyone }) {
-  const big = Math.abs(rating - everyone) >= BIG_GAP
-  if (rating > everyone) {
-    if (!big) return 'You liked it more than most people did.'
-    return rating >= LOVED ? 'You loved it. Most people did not.' : 'You saw far more in it than most people did.'
-  }
-  if (!big) return 'You were harder on it than most people.'
-  return everyone >= 3.5 ? 'Most people loved it. You did not.' : 'You liked it far less than most people did.'
 }

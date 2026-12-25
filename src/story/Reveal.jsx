@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 
 /**
  * A slide that teases: `line` shows first, then gives way to the slide by itself. It does so once a play.
- * Coming back, or to a slide left during its line, shows the finished slide. `children(finished)` draws it.
+ * Going back (`back`), coming again, or to a slide left during its line, shows the finished slide. `children(finished)` draws it.
  * The line's animation is its clock, so it waits with the others while the card is still on its way in.
  */
-export default function Reveal({ id, line, seen, still, children }) {
-  const [finished] = useState(() => seen.has(id))
+export default function Reveal({ id, line, seen, still, back, children }) {
+  const [finished] = useState(() => back || seen.has(id))
   const [teasing, setTeasing] = useState(!finished && !still)
   useEffect(() => {
     seen.add(id)

@@ -5,7 +5,7 @@ import { isLoaded } from '../../data/images.js'
 import Poster from '../../ui/Poster.jsx'
 import Title from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
-import { averageText, monthName } from '../format.js'
+import { monthName } from '../format.js'
 import { scramble } from '../guess.js'
 import Subtitle from './Subtitle.jsx'
 import { useBox } from './useBox.js'
@@ -172,33 +172,6 @@ export function Streak({ stats }) {
         </div>
       </div>
       <Subtitle at={1.5}>{subtitle}</Subtitle>
-    </>
-  )
-}
-
-/** Five stars, lit up to the average. Each half star holds up the films that got it. */
-export function Ratings({ stats }) {
-  const { title, subtitle } = getCardText('ratings', stats)
-  const { average, distribution } = stats.ratings
-  const most = Math.max(...distribution.map((step) => step.count))
-  return (
-    <>
-      <div className="split">
-        <h2 className="tally arrive-head" style={{ '--digits': averageText(average).length }}>
-          <span className="sr-only">{title}</span>
-          <span className="tally-number" aria-hidden="true">{averageText(average)}</span>
-          <span aria-hidden="true">{title.split(' ')[1]}</span>
-        </h2>
-        <div className="ratings arrive-picture" aria-hidden="true">
-          <div className="rating-columns">
-            {distribution.map(({ rating, count }, i) => (
-              <i key={rating} data-peak={count === most} style={{ '--share': count / most, '--i': i }} />
-            ))}
-          </div>
-          <div className="stars" style={{ '--lit': `${average * 20}%` }} />
-        </div>
-      </div>
-      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }

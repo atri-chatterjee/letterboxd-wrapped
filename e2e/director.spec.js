@@ -19,7 +19,7 @@ const drawing = (url) => {
  * The pretend lookup. Ada directed HERS and Theo acts in HIS; everyone else is in one film.
  * `director` and `actor` are their photos' file names, or null for none.
  */
-async function fakePeople(page, { director = 'ada', actor = 'theo', same = false, runtime = 100 } = {}) {
+async function fakePeople(page, { director = 'ada', actor = 'theo', same = false, runtime = 100, names = [ADA, THEO] } = {}) {
   const ids = new Map()
   const sent = []
   const photo = (name) => name && `${PHOTOS}/${name}.png`
@@ -33,8 +33,8 @@ async function fakePeople(page, { director = 'ada', actor = 'theo', same = false
       json: items.map((item) => {
         if (item.title === undefined) {
           const title = [...ids].find(([, id]) => id === item.id)[0]
-          const ada = { id: 1, name: ADA, photo: photo(director) }
-          const theo = same ? ada : { id: 2, name: THEO, photo: photo(actor) }
+          const ada = { id: 1, name: names[0], photo: photo(director) }
+          const theo = same ? ada : { id: 2, name: names[1], photo: photo(actor) }
           return {
             directors: [HERS.includes(title) ? ada : { id: 100 + item.id, name: `Other ${item.id}`, photo: null }],
             cast: [HIS.includes(title) ? theo : { id: 200 + item.id, name: `Extra ${item.id}`, photo: null }],
@@ -69,10 +69,44 @@ async function toPeople(page) {
   throw new Error('No credits')
 }
 
+/** The two sides are level: their photos, signs, posters and counts start at the same height. */
+async function expectLevel(page) {
+  const tops = (part) => page.locator(part).evaluateAll((all) => all.map((element) => Math.round(element.getBoundingClientRect().top)))
+  for (const part of ['.person-photo', '.person-role', '.person-sign', '.person-films', '.person-line']) {
+    const [left, right = left] = await tops(part)
+    expect(Math.abs(left - right), part).toBeLessThanOrEqual(1)
+  }
+}
+
+/** Both names are on the same sign: as wide, as tall, and in letters of one size. */
+async function expectSigns(page) {
+  const signs = await page.locator('.person-name').evaluateAll((all) => all.map((element) => {
+    const { width, height } = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    return [Math.round(width), Math.round(height), Math.round(parseFloat(style.fontSize)), style.borderTopStyle, style.borderTopColor, style.boxShadow]
+  }))
+  for (const sign of signs) expect(sign).toEqual(signs[0])
+  expect(signs[0][3]).toBe('dotted')
+  // No word is split across two lines.
+  expect(await page.locator('.person-name').evaluateAll((all) => all.flatMap((element) =>
+    [...element.textContent.matchAll(/[^\s-]+/g)].filter((word) => {
+      const range = document.createRange()
+      range.setStart(element.firstChild, word.index)
+      range.setEnd(element.firstChild, word.index + word[0].length)
+      return range.getClientRects().length > 1
+    }).map((word) => word[0])))).toEqual([])
+  // The words stay clear of the border.
+  expect(await page.locator('.person-name').evaluateAll((all) => Math.min(...all.map((element) => {
+    const words = document.createRange()
+    words.selectNodeContents(element)
+    return words.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop
+  })))).toBeGreaterThanOrEqual(2) // the font's own box, which is taller than its letters
+}
+
 /** Everything is inside the picture, and no name is cut or overflows its sign. */
 async function expectInside(page) {
   const picture = await page.locator('.picture').boundingBox()
-  for (const part of await page.locator('.people-title, .person-role, .person-photo, .person-name, .person-line').all()) {
+  for (const part of await page.locator('.people-title, .person-role, .person-photo, .person-name, .person-line, .person-films img:visible').all()) {
     const box = await part.boundingBox()
     const which = await part.getAttribute('class')
     expect(box.y, which).toBeGreaterThanOrEqual(picture.y - 1)
@@ -87,7 +121,7 @@ const shot = async (page, name) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png` })
 }
 
-/** The slide as it ends up, checked at this size and on a phone's side. */
+/** The slide as it ends up, checked at this size, a wide short window and a phone's side. */
 async function expectSlide(page, name, title, people) {
   const card = page.locator('.card-director')
   await expect(card.getByRole('heading')).toHaveText(title)
@@ -99,13 +133,17 @@ async function expectSlide(page, name, title, people) {
   }
   await page.waitForTimeout(2000)
   await expectInside(page)
+  await expectSigns(page)
   await shot(page, name)
   const size = page.viewportSize()
-  for (const height of [390, 340]) {
-    await page.setViewportSize({ width: 844, height })
+  if (people.length === 2) await expectLevel(page)
+  for (const [width, height, what] of [[1650, 780, 'wide'], [844, 390, 'side-390'], [844, 340, 'side-340'], [402, 874, '402x874'], [402, 700, '402x700'], [402, 620, '402x620']]) {
+    await page.setViewportSize({ width, height })
     await page.waitForTimeout(1200) // the black bars move to their new height
     await expectInside(page)
-    await shot(page, `${name}-side-${height}`)
+    await expectSigns(page)
+    if (people.length === 2) await expectLevel(page)
+    await shot(page, `${name}-${what}`)
   }
   await page.setViewportSize(size)
 }
@@ -115,6 +153,10 @@ test('the director and the actor, side by side', async ({ page }) => {
   expect(await toPeople(page)).toBe('director')
   await expectSlide(page, 'people', 'Your people of the year', [[ADA, '2 films'], [THEO, '3 films']])
   await expect(page.locator('.person-role')).toHaveText(['Director', 'Actor'])
+  // Each person's counted films, best rated first.
+  const titles = (i) => page.locator('.person').nth(i).locator('.person-films img').evaluateAll((all) => all.map((image) => image.alt))
+  expect(await titles(0)).toEqual(HERS)
+  expect(await titles(1)).toEqual(['Marigold Run', 'Salt and Static', 'Ashfall Motel'])
   await button(page, 'Previous').click()
   await expect(story(page)).not.toHaveAttribute('data-card', 'director')
   await button(page, 'Next').click()
@@ -134,6 +176,12 @@ for (const [what, options, title, people] of [
     await expectSlide(page, `people-${what}`, title, people)
   })
 }
+
+test('ordinary names, one short and one long, share a sign', async ({ page }) => {
+  await fakePeople(page, { names: ['Ana Ruiz', 'Christopher Anderson'] })
+  expect(await toPeople(page)).toBe('director')
+  await expectSlide(page, 'people-ordinary', 'Your people of the year', [['Ana Ruiz', '2 films'], ['Christopher Anderson', '3 films']])
+})
 
 test('no slide without a photo of either', async ({ page }) => {
   await fakePeople(page, { director: null, actor: 'gone' })

@@ -5,12 +5,13 @@ import {
 } from './format.js'
 import { excerpt } from '../data/reviews.js'
 import { QUESTIONS } from './guess.js'
-import { getHotTakeLine } from '../stats/hotTake.js'
 import { lengthText } from '../stats/hours.js'
 import { getCinemaText } from './cinemaText.js'
 import { getTicketFilms } from './tickets.js'
+import { bestFirst } from '../data/directors.js'
 
 const NUMBERS = { 3: 'three', 4: 'four', 5: 'five' }
+const MOST_POSTERS = 4 // under a person's name
 
 const TEXT = {
   opening: (s) => ({ title: String(s.year), subtitle: 'Your year in film.' }),
@@ -47,19 +48,11 @@ const TEXT = {
     subtitle: `Your longest streak, from ${dayName(start)} to ${dayName(end)}.`,
   }),
 
-  ratings: ({ ratings }) => {
-    const top = Math.max(...ratings.distribution.map((step) => step.count))
-    const common = ratings.distribution.filter((step) => step.count === top)
-    return {
-      title: `${averageText(ratings.average)} stars`,
-      subtitle:
-        common.length === 1
-          ? `Your average rating. You gave ${starsText(common[0].rating)} most often.`
-          : `Your average rating, from ${plural(ratings.count, 'rated film')}.`,
-    }
-  },
-
-  'hot-take': ({ hotTake }) => ({ title: 'Your hottest take', film: hotTake.film, subtitle: getHotTakeLine(hotTake) }),
+  ratings: ({ ratings, hotTake }) => ({
+    title: `${averageText(ratings.average)} stars`,
+    subtitle: 'Your average rating.',
+    take: hotTake ? { title: hotTake.film.title, film: hotTake.film, subtitle: 'Your hottest take.' } : null,
+  }),
 
   tickets: (s) => {
     return { title: `Your top ${NUMBERS[getTicketFilms(s).length]}` }
@@ -100,26 +93,29 @@ const TEXT = {
 
   // The year's people: the director and the actor, or the one there is. The same person shows once.
   director: ({ director, actor }) => {
-    const person = (kind, { name, photo }, line, role = null) => ({ kind, role, name, photo, line })
+    // `posters` are of the films counted, never an empty one; a few are all that fit.
+    const person = (kind, { name, photo }, line, role = null, watched = []) =>
+      ({ kind, role, name, photo, line, posters: watched.filter((film) => film.poster).slice(0, MOST_POSTERS) })
     const films = (count) => plural(count, 'film')
     if (director && actor && director.id === actor.id) {
       return {
         title: 'Your director and actor',
-        people: [person('both', director, `Directed ${director.count} of your films. Acted in ${actor.count}.`)],
+        people: [person('both', director, `Directed ${director.count} of your films. Acted in ${actor.count}.`, null,
+          [...new Map([...director.films ?? [], ...actor.films ?? []].map((film) => [filmKey(film.title, film.year), film])).values()].sort(bestFirst))],
       }
     }
     if (director && actor) {
       return {
         title: 'Your people of the year',
         people: [
-          person('director', director, films(director.count), 'Director'),
-          person('actor', actor, films(actor.count), 'Actor'),
+          person('director', director, films(director.count), 'Director', director.films),
+          person('actor', actor, films(actor.count), 'Actor', actor.films),
         ],
       }
     }
     return director
-      ? { title: 'Your director of the year', people: [person('director', director, `You watched ${films(director.count)} by them.`)] }
-      : { title: 'Your actor of the year', people: [person('actor', actor, `You watched ${films(actor.count)} with them.`)] }
+      ? { title: 'Your director of the year', people: [person('director', director, `You watched ${films(director.count)} by them.`, null, director.films)] }
+      : { title: 'Your actor of the year', people: [person('actor', actor, `You watched ${films(actor.count)} with them.`, null, actor.films)] }
   },
 
   rewatches: ({ rewatches: { count, films, mostRewatched } }) => ({
@@ -174,7 +170,7 @@ const TEXT = {
     subtitle: s.totalEntries === 1 ? `The only film of ${s.year}` : `All ${s.totalEntries} films of ${s.year}`,
   }),
 
-  summary: (s) => ({ title: `That was your ${s.year}`, subtitle: `That was your ${s.year}.` }),
+  summary: (s) => ({ title: `Your ${s.year} in film` }), // the slide's name for screen readers
 }
 
 /**

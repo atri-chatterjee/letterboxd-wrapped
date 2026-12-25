@@ -98,7 +98,7 @@ describe('which question a year gets', () => {
     expect(asked).toEqual(['hot-take', 'date', 'first', 'first', 'first', 'hot-take'])
   })
   it('lists one guess card, in its place', () => {
-    for (const [year, next] of [[2024, 'hot-take'], [2025, 'ratings'], [2026, 'first-last']]) {
+    for (const [year, next] of [[2024, 'ratings'], [2025, 'ratings'], [2026, 'first-last']]) {
       const list = ids(statsFor(three, { year }))
       expect(list.filter((id) => id === 'guess')).toHaveLength(1)
       expect(list[list.indexOf('guess') + 1]).toBe(next)

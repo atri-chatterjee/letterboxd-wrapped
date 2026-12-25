@@ -1,12 +1,12 @@
-import { Ratings, Streak, Total } from './charts.jsx'
+import { Streak, Total } from './charts.jsx'
 import Cinema from './Cinema.jsx'
 import Credits from './Credits.jsx'
 import Director from './Director.jsx'
 import { FirstLast, Oldest, Rewatches, TopFilms } from './films.jsx'
 import Guess from './Guess.jsx'
-import HotTake from './HotTake.jsx'
 import Hours from './Hours.jsx'
 import MonthAndDay from './MonthAndDay.jsx'
+import RatingsAndTake from './RatingsAndTake.jsx'
 import Summary from './Summary.jsx'
 import Tickets from './Tickets.jsx'
 import { MoviegoerType, Opening } from './titles.jsx'
@@ -18,8 +18,7 @@ export const DESIGNS = {
   total: Total,
   'month-day': MonthAndDay,
   streak: Streak,
-  ratings: Ratings,
-  'hot-take': HotTake,
+  ratings: RatingsAndTake,
   tickets: Tickets,
   'top-films': TopFilms,
   director: Director,
