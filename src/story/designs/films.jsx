@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Poster from '../../ui/Poster.jsx'
 import Title, { getTitleFit } from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
@@ -13,8 +13,10 @@ const getLine = (title) =>
   Math.max(getTitleFit(title).narrow * 0.65, ...title.split(/\s+/).map((word) => getTitleFit(word).narrow))
 
 /** Counts down to the best one, which gets the most room. */
-export function TopFilms({ stats }) {
+export function TopFilms({ stats, onShow }) {
   const [topReleases] = useState(stats.topReleases) // as known when the card comes up, so no film is swapped
+  // Its first five stay the five for the rest of the play, if tickets haven't settled them.
+  useEffect(() => onShow(topReleases.filter((film) => film.poster !== null).slice(0, 5)), [])
   const [reviews] = useState(stats.reviews)
   const { list, quote, subtitle } = getCardText('top-films', { ...stats, topReleases, reviews })
   const hasPosters = HAS_POSTERS && topReleases.some((film) => film.poster !== null)

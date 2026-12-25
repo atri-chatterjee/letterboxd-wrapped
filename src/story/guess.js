@@ -62,7 +62,7 @@ export const QUESTIONS = {
     },
   },
   date: {
-    before: 'ratings',
+    before: 'director', // right after the streak's place
     shownBy: [],
     text: ({ date }) => `Which film did you watch on ${dayName(date)}?`,
     waits: (s) => s.posterWall.some((film) => film.poster === undefined),

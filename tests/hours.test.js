@@ -6,7 +6,7 @@ import { filmKey } from '../src/data/parseDiary.js'
 import { loadFilms, saveDetails, saveFilms } from '../src/data/savedFilms.js'
 import { pickActor } from '../src/stats/actor.js'
 import { getHours, lengthText } from '../src/stats/hours.js'
-import { getCards, getUnready } from '../src/story/cards.js'
+import { getCards, getUnready, passedKinds, cardKey, endsHours, placeGuess, placeHours } from '../src/story/cards.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getStats } from '../src/stats/getStats.js'
 import { diary } from './helpers.js'
@@ -39,7 +39,7 @@ describe('the details request', () => {
     const urls = []
     const find = createFilmFinder({ apiKey: 'fake', fetch: async (url) => { urls.push(new URL(url)); return { ok: true, json: async () => movie } } })
     const details = await find.details(7)
-    expect(urls.map((url) => [url.pathname, url.searchParams.get('append_to_response')])).toEqual([['/3/movie/7', 'credits']])
+    expect(urls.map((url) => [url.pathname, url.searchParams.get('append_to_response')])).toEqual([['/3/movie/7', 'credits,keywords,release_dates']])
     expect(details).toMatchObject({ runtime: 192, countries: ['FR'], directors: [{ id: 1, name: 'Ada', photo: `${PHOTO}/ada.jpg` }] })
     // Billing order, one place for a person with two parts.
     expect(details.cast.map(({ id }) => id)).toEqual([100, 101, 103, 104, 105])
@@ -88,7 +88,7 @@ describe('saved details', () => {
     saveDetails({ 'a|2000': details }, 2000)
     expect(loadFilms(3000)['a|2000']).toEqual({ ...film, ...details })
     expect(JSON.parse(store.get('letterboxd-wrapped-films')).films['a|2000'].slice(10))
-      .toEqual([100, [[2, 'Person 2', '/p2.jpg'], [3, 'Person 3', null]], ['US', 'JP']])
+      .toEqual([100, [[2, 'Person 2', '/p2.jpg'], [3, 'Person 3', null]], ['US', 'JP'], false, null])
   })
 
   it('drops a film with a damaged running time, cast or country', () => {
@@ -139,17 +139,65 @@ describe('hours watched', () => {
     expect(getCardText('hours', { hours: { ...hours, counted: 47 } })).toMatchObject({ title: 'more than 94 hours watched', plus: '+' })
   })
 
-  it('has its slide after rewatches, passed over until the total is in', () => {
+  it('has its slide listed just before the ratings, passed over until the total is in', () => {
     const stats = getStats(diary([...'ABCDEF'].map((title, i) => [`2026-01-0${i + 1}`, title, '2020', '4', i ? '' : 'Yes'])), 2026)
     const ids = (more) => getCards({ ...stats, ...more }).map(({ id }) => id)
     expect(ids({})).not.toContain('hours')
     const waiting = { hoursPending: true, hours: null }
     const cards = getCards({ ...stats, ...waiting })
     const at = ids(waiting).indexOf('hours')
-    expect(ids(waiting)[at - 1]).toBe('rewatches')
+    expect(ids(waiting)[at - 1]).toBe('type')
     expect(getUnready(cards, { ...stats, ...waiting })).toContain(at)
     expect(getUnready(cards, { ...stats, hours: { total: 9 } })).not.toContain(at)
     expect(ids({ hoursPending: false, hours: null })).not.toContain('hours')
+  })
+
+  it('comes right after films watched when the total is in by then, and only once', () => {
+    const stats = getStats(diary([...'ABCDEF'].map((title, i) => [`2026-01-0${i + 1}`, title, '2020', '4', i ? '' : 'Yes'])), 2026)
+    const cards = getCards({ ...stats, hours: { total: 9 } })
+    const early = placeHours(cards, 'total')
+    expect(early.map(({ id }) => id).slice(0, 3)).toEqual(['opening', 'total', 'hours'])
+    expect(early.filter(({ id }) => id === 'hours')).toHaveLength(1)
+    expect(early).toHaveLength(cards.length)
+    const without = cards.filter(({ id }) => id !== 'hours')
+    expect(placeHours(without, 'total')).toBe(without)
+  })
+
+  const list = (...names) => names.map((name) => (name.startsWith('guess ') ? { id: 'guess', ask: name.slice(6) } : { id: name }))
+  const after = (cards, key) => placeHours(cards, key).map(cardKey)
+
+  it('follow the card that was up when the lengths came in', () => {
+    const cards = list('total', 'month-day', 'streak', 'director', 'hours', 'ratings')
+    expect(after(cards, 'streak')).toEqual(['total', 'month-day', 'streak', 'hours', 'director', 'ratings'])
+    expect(after(cards, 'guess date')).toEqual(after(cards, null)) // a card that isn't there
+  })
+
+  it('wait for the answer after a guess, and follow the date guess at once', () => {
+    const director = list('streak', 'guess director', 'director', 'oldest', 'hours', 'ratings')
+    expect(after(director, 'guess director')).toEqual(['streak', 'guess director', 'director', 'hours', 'oldest', 'ratings'])
+    const date = list('streak', 'guess date', 'director', 'hours', 'ratings')
+    expect(after(date, 'guess date')).toEqual(['streak', 'guess date', 'hours', 'director', 'ratings'])
+  })
+
+  it('come last right before the ratings and the question about them', () => {
+    expect(after(list('total', 'hours', 'type', 'guess hot-take', 'ratings'), null)).toEqual(['total', 'type', 'hours', 'guess hot-take', 'ratings'])
+    // The lowest rated film isn't on the ratings slide, so the hours can follow that question.
+    expect(after(list('type', 'guess lowest', 'hours', 'ratings'), null)).toEqual(['type', 'guess lowest', 'hours', 'ratings'])
+    expect(after(list('hours', 'type', 'tickets'), null)).toEqual(['type', 'hours', 'tickets'])
+    expect(list('type', 'guess lowest', 'guess date').map(endsHours)).toEqual([false, false, false])
+    expect(list('guess hot-take', 'ratings', 'tickets', 'summary').map(endsHours)).toEqual([true, true, true, true])
+  })
+
+  it('keeps every guess question in its place, wherever it is', () => {
+    const stats = getStats(diary([...'ABCDEF'].map((title, i) => [`2026-01-0${i + 1}`, title, '2020', '4', i ? '' : 'Yes'])), 2026)
+    const cards = getCards({ ...stats, hours: { total: 9 } })
+    for (const ask of ['hot-take', 'date', 'lowest', 'first', 'director']) {
+      const late = placeGuess(cards, ask)
+      const without = (list) => list.map(({ id }) => id).filter((id) => id !== 'hours')
+      expect(without(placeHours(late, 'total'))).toEqual(without(late))
+    }
+    // Having seen the hours early rules no question out.
+    expect(passedKinds(placeHours(cards, 'total').slice(0, 3))).toEqual([])
   })
 })
 

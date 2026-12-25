@@ -6,7 +6,7 @@ import { clearFilms, loadFilms, saveFilms } from './data/savedFilms.js'
 import { clearAsked } from './data/savedGuess.js'
 import { clearTypes, loadTypes, saveType } from './data/savedTypes.js'
 import { useDirector } from './data/useDirector.js'
-import { getStats, getYears } from './stats/getStats.js'
+import { getOpeningYear, getStats, getYears } from './stats/getStats.js'
 import { settleType } from './stats/settleType.js'
 import { getStory, loadStory, reloadOnce, takeReload } from './story/loadStory.js'
 import UploadScreen from './ui/UploadScreen.jsx'
@@ -17,13 +17,14 @@ const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 export default function App() {
   const [entries, setEntries] = useState(loadDiary) // null until there is a diary
   const [reviews, setReviews] = useState(loadReviews)
-  const [year, setYear] = useState(() => entries && getYears(entries)[0])
+  const [year, setYear] = useState(() => entries && getOpeningYear(entries, new Date()))
   const [playing, setPlaying] = useState(false)
   // Settled while the story opens: the diary without TV shows, and what was known about its films then.
   const [story, setStory] = useState(null) // { entries, details, type }
   const [posters, setPosters] = useState(() => (HAS_POSTERS ? loadFilms() : {})) // { poster, genres, language, average, votes } by filmKey
   const stats = useMemo(() => (entries ? getStats(entries, year, null, reviews) : null), [entries, year, reviews])
   const [checked, setChecked] = useState(null) // the stats whose lookup has finished
+  const [failing, setFailing] = useState(false) // a request for posters has come to nothing
   const filmStats = useMemo(
     () => (story ? { ...getStats(story.entries, year, story.details, reviews), moviegoerType: story.type } : null),
     [story, year, reviews],
@@ -44,10 +45,12 @@ export default function App() {
         preload(film.poster, () => setPosters((known) => ({ ...known, [key]: { ...film, poster: null } })))
       }
     }
+    setFailing(false)
     const films = getPosterFilms(stats)
     preloadAll(answersFor(films, posters))
     fetchPosters(withoutAnswer(films, posters), {
       signal: request.signal,
+      onFail: () => setFailing(true),
       onFound: (found) => {
         setPosters((known) => ({ ...known, ...found }))
         saveFilms(found)
@@ -57,7 +60,7 @@ export default function App() {
     return () => request.abort()
   }, [stats]) // not `posters`: each batch changes them, and must not start the lookup again
 
-  const directedStats = useDirector(storyStats, stats, checked === stats, posters)
+  const directedStats = useDirector(storyStats, stats, checked === stats, posters, failing)
 
   // The list of films and the moviegoer type are settled once per story, so nothing changes while it plays:
   // when the lookup is finished, or when the first card that needs them comes up. A TV show that isn't known
@@ -112,7 +115,7 @@ export default function App() {
     clearAsked()
     setEntries(diary)
     setReviews(found)
-    setYear(getYears(diary)[0])
+    setYear(getOpeningYear(diary, new Date()))
     saveDiary(diary, found)
   }
   const forget = () => {

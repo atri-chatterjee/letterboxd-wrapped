@@ -3,8 +3,10 @@ import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPostersEndpoint, createPostersHandler, postersPlugin } from '../server/postersPlugin.js'
 import { createFilmFinder } from '../server/tmdb.js'
-import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from '../src/data/posters.js'
+import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withoutSpecials, withPosters } from '../src/data/posters.js'
 import { getStats } from '../src/stats/getStats.js'
+import { getSummary } from '../src/story/summary.js'
+import { getTicketFilms } from '../src/story/tickets.js'
 import { diary } from './helpers.js'
 import { getSampleEntries } from './sampleDiary.js'
 
@@ -655,5 +657,31 @@ describe('fetchPosters', () => {
     const fetch = vi.fn()
     await fetchPosters([], { fetch, onFound: fetch })
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('comedy and TV specials', () => {
+  const titles = ['Special Hour', ...Array.from({ length: 11 }, (_, i) => `Film ${i + 1}`)]
+  const entries = diary(titles.map((title, i) => [`2026-01-${String(i + 1).padStart(2, '0')}`, title, 2026, i === 0 ? 5 : 4]))
+  const answer = { poster: 'https://image.tmdb.org/t/p/w342/a.jpg', genres: [], average: 7, votes: 500 }
+  const posters = Object.fromEntries(titles.map((title) => [`${title.toLowerCase()}|2026`, answer]))
+  const stats = withPosters(getStats(entries, 2026), posters)
+
+  it('leaves them out of the top films, and the next film moves up', () => {
+    const kept = withoutSpecials(stats, posters, { 'special hour|2026': { special: true } })
+    expect(stats.topReleases[0].title).toBe('Special Hour')
+    for (const list of [kept.topReleases, kept.bestFilms]) {
+      expect(list).toHaveLength(10)
+      expect(list.map((film) => film.title)).not.toContain('Special Hour')
+    }
+    expect(getSummary(kept).films.map((film) => film.title)).toEqual(kept.topReleases.slice(0, 5).map((film) => film.title))
+    expect(getTicketFilms(kept).map((film) => film.title)).not.toContain('Special Hour')
+    expect([kept.totalEntries, kept.rankedFilms.length, kept.posterWall.length]).toEqual([12, 12, 12])
+  })
+
+  it('reads the answer too, and changes nothing when there are none', () => {
+    const saved = { ...posters, 'special hour|2026': { ...answer, special: true } }
+    expect(withoutSpecials(stats, saved).topReleases[0].title).not.toBe('Special Hour')
+    expect(withoutSpecials(stats, posters)).toBe(stats)
   })
 })

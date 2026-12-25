@@ -1,4 +1,4 @@
-import { button, closeToLastPage, expect, expectedCards, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 /** A finger from the middle of the screen, `dx` and `dy` px, as touch events the page gets from any browser. */
 const swipe = (page, dy, { dx = 0 } = {}) => page.evaluate(async ([dx, dy]) => {
@@ -23,6 +23,7 @@ const swipe = (page, dy, { dx = 0 } = {}) => page.evaluate(async ([dx, dy]) => {
 const settled = async (page) => {
   await expect(page.locator('.card')).toHaveCount(1)
   await expect(page.locator('.card[data-settling]')).toHaveCount(0)
+  await ready(page)
 }
 
 for (const [name, viewport] of [['upright', { width: 390, height: 664 }], ['on its side', { width: 844, height: 390 }]]) {
@@ -43,6 +44,7 @@ for (const [name, viewport] of [['upright', { width: 390, height: 664 }], ['on i
       await page.touchscreen.tap(20, viewport.height / 2)
       await page.waitForTimeout(600)
       await onCard(page, first.id)
+      await settled(page)
       await swipe(page, -viewport.height * 0.4)
       await onCard(page, second.id)
       await expect(page.getByText('Swipe up')).toHaveCount(0)

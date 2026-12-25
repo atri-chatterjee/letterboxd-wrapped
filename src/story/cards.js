@@ -14,16 +14,17 @@ const CARDS = [
   { id: 'total', when: () => true },
   { id: 'month-day', when: (s) => showsMonth(s) || showsDay(s) },
   { id: 'streak', when: (s) => s.longestStreak.length >= 2 },
-  { id: 'ratings', when: (s) => s.ratings.count >= 1 }, // with the hottest take, when there is one
-  { id: 'tickets', when: (s) => getTicketFilms(s).length > 0, unready: (s) => !getTickets(s).length },
-  { id: 'top-films', when: (s) => s.topReleases.length >= 3 },
   { id: 'director', when: (s) => Boolean(s.director || s.actor || (s.peoplePending && s.uniqueFilms >= 2)), unready: (s) => !(s.director || s.actor) },
   { id: 'year-reviews', when: (s) => s.reviews?.count > 0 },
   { id: 'oldest', when: (s) => s.uniqueFilms >= 2 && s.oldestFilm !== null },
   { id: 'rewatches', when: (s) => s.rewatches.count >= 1 },
-  { id: 'hours', when: (s) => Boolean(s.hours || (s.hoursPending && s.totalEntries >= 5)), unready: (s) => !s.hours },
   { id: 'cinema', when: (s) => Boolean(s.cinema || (s.cinemaPending && s.uniqueFilms >= 10)), unready: (s) => !s.cinema },
+  { id: 'countries', when: (s) => Boolean(s.countries?.length >= 2 || (s.countriesPending && s.uniqueFilms >= 2)), unready: (s) => !(s.countries?.length >= 2) },
   { id: 'type', when: (s) => s.moviegoerType !== null },
+  { id: 'hours', when: (s) => Boolean(s.hours || (s.hoursPending && s.totalEntries >= 5)), unready: (s) => !s.hours },
+  { id: 'ratings', when: (s) => s.ratings.count >= 1 }, // with the hottest take, when there is one
+  { id: 'tickets', when: (s) => getTicketFilms(s).length > 0, unready: (s) => !getTickets(s).length },
+  { id: 'top-films', when: (s) => s.topReleases.length >= 3 },
   { id: 'first-last', when: (s) => s.totalEntries >= 2 },
   { id: 'credits', when: () => true },
   { id: 'summary', when: () => true },
@@ -36,9 +37,33 @@ const placeOf = (ask) => orderOf(QUESTIONS[ask].slide ?? QUESTIONS[ask].before)
 /** The questions whose answer this card shows. */
 export const answersShownBy = (id) => KINDS.filter((ask) => QUESTIONS[ask].shownBy.includes(id))
 
-/** The questions too late to place: the story has reached where they go. */
+/**
+ * The questions too late to place: the story has reached where they go. The hours card says nothing about
+ * that, as it can come early (see placeHours).
+ */
 export const passedKinds = (reached) =>
-  KINDS.filter((ask) => reached.some((card) => !card.ask && orderOf(card.id) >= placeOf(ask)))
+  KINDS.filter((ask) => reached.some((card) => !card.ask && card.id !== 'hours' && orderOf(card.id) >= placeOf(ask)))
+
+/** Whether the hours can't come any more once this card is up, if they haven't a place yet. */
+export const endsHours = ({ id, ask }) =>
+  (ask ? QUESTIONS[ask].slide === 'ratings' : orderOf(id) >= orderOf('ratings'))
+
+/**
+ * `cards` with the hours card after the card whose cardKey is `after`: the one the viewer was on when the
+ * running times came in. After a guess it waits for the slide with the answer. Without `after` it has its last
+ * place, right before the ratings and the question about them. Use it after placeGuess.
+ */
+export function placeHours(cards, after) {
+  const hours = cards.find(({ id }) => id === 'hours')
+  if (!hours) return cards
+  const rest = cards.filter((card) => card !== hours)
+  let at = after ? rest.findIndex((card) => cardKey(card) === after) : -1
+  const answer = QUESTIONS[rest[at]?.ask]?.slide
+  if (answer) at = rest.findIndex(({ id }) => id === answer)
+  if (at >= 0) return rest.toSpliced(at + 1, 0, hours)
+  const last = rest.findIndex(endsHours)
+  return rest.toSpliced(last < 0 ? rest.length : last, 0, hours)
+}
 
 /** `cards` with the guess card that asks `ask` in its place, and no other. */
 export function placeGuess(cards, ask) {

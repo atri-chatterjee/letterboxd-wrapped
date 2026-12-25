@@ -7,11 +7,11 @@
 /* Tall: number 1 has the first line to itself. */
 .ticket-table[data-row='false'] li:first-child { grid-column: 1 / -1; display: grid; justify-items: center; }
 .ticket-table li > .ticket { width: var(--w); height: calc(var(--w) * 1.6); }
-.ticket { position: relative; display: block; padding: 0; color: #1c1512; }
+.ticket { position: relative; display: block; padding: 0; color: #1c1512; --paper: #d9574f; } /* the faded red of an admission ticket */
 .ticket[aria-disabled='true'] { cursor: default; }
-.ticket-face { position: absolute; inset: 0; display: block; background: var(--light); transition: scale 0.25s ease-in; }
+.ticket-face { position: absolute; inset: 0; display: block; background: var(--paper); transition: scale 0.25s ease-in; }
 /* The stub: a torn-off line with a bite out of each side. */
-.ticket-face::after { content: ''; position: absolute; inset: auto 0 calc(var(--w) * 0.22); border-top: max(1px, calc(var(--w) * 0.012)) dashed #8a7a66; }
+.ticket-face::after { content: ''; position: absolute; inset: auto 0 calc(var(--w) * 0.22); border-top: max(1px, calc(var(--w) * 0.012)) dashed var(--light); }
 .ticket-face { -webkit-mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; }
 .ticket-down b { position: absolute; inset: 0 0 calc(var(--w) * 0.22); display: grid; place-items: center; font: 400 calc(var(--w) * 0.5) / 1 var(--title-font); }
 .ticket-up { scale: 0 1; }
@@ -21,7 +21,7 @@
 .ticket[data-turned] .ticket-up { scale: 1 1; transition: scale 0.25s ease-out 0.25s; }
 
 /*
- * Number 1's entrance: it trembles, pops over, and gold stubs burst from behind it. Real seconds, so --slow.
+ * Number 1's entrance: it trembles, pops over, and little red tickets burst from behind it. Real seconds, so --slow.
  * The stubs end with the pop, which takes them off the page.
  */
 .ticket-table li { position: relative; }
@@ -34,7 +34,7 @@ li[data-burst] .ticket[data-turned] .ticket-down { transition: scale calc(0.16s 
 li[data-burst] .ticket[data-turned] .ticket-up { transition: scale calc(0.16s * var(--slow)) ease-out calc(0.66s * var(--slow)); }
 .ticket-burst { position: absolute; top: 50%; left: 50%; pointer-events: none; }
 .ticket-burst i { position: absolute; display: block; opacity: 0; }
-.ticket-glow { width: calc(var(--w) * 2.6); height: calc(var(--w) * 3.2); translate: -50% -50%; background: radial-gradient(closest-side, rgb(255 205 90 / 0.6), rgb(255 205 90 / 0)); animation: ticket-glow calc(2s * var(--slow)) both; }
+.ticket-glow { width: calc(var(--w) * 2.6); height: calc(var(--w) * 3.2); translate: -50% -50%; background: radial-gradient(closest-side, rgb(255 228 200 / 0.4), rgb(255 228 200 / 0)); animation: ticket-glow calc(2s * var(--slow)) both; }
 .ticket-stub {
   --long: calc(var(--w) * var(--s));
   width: var(--long); height: calc(var(--long) * 0.55); left: calc(var(--long) / -2); top: calc(var(--long) * -0.275);

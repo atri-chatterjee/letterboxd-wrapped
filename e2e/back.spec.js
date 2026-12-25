@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 /** The card's CSS animations and fades that have not reached their end, leaving out the loops that never do. */
 const moving = (page) => page.evaluate(() => document.querySelector('.card').getAnimations({ subtree: true })
@@ -15,6 +15,7 @@ test('every slide gone back to is simply there, finished', async ({ page, isMobi
   await startMovie(page)
   let answer
   for (const { id } of cards.slice(1)) {
+    await ready(page)
     if (id === 'summary') await page.keyboard.press('ArrowRight')
     else await button(page, 'Next').click()
     await onCard(page, id)

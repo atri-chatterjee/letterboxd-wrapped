@@ -1,5 +1,5 @@
 import { devices } from '@playwright/test'
-import { expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { expect, expectedCards, importZip, onCard, ready, startMovie, test } from './helpers.js'
 
 // Real touches, handled by the browser itself. Only Chromium lets a test make them.
 test.use({ ...devices['Pixel 7'], viewport: { width: 390, height: 664 } })
@@ -13,6 +13,7 @@ test('a real finger swipes through the slides, and a tap does not', async ({ pag
   const swipe = async (from, to) => {
     await expect(page.locator('.card')).toHaveCount(1)
     await expect(page.locator('.card[data-settling]')).toHaveCount(0)
+    await ready(page)
     await touch('touchStart', from)
     for (let i = 1; i <= 8; i += 1) await touch('touchMove', from + ((to - from) * i) / 8)
     await touch('touchEnd')
@@ -50,6 +51,7 @@ test('a real tap opens the tickets, and a real swipe across them only moves on',
   const touch = (type, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] })
   const move = async (from, to) => {
     await expect(page.locator('.card[data-settling]')).toHaveCount(0)
+    await ready(page)
     await touch('touchStart', from)
     for (let i = 1; i <= 8; i += 1) await touch('touchMove', from + ((to - from) * i) / 8)
     await touch('touchEnd')

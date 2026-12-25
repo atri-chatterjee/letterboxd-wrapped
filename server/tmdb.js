@@ -1,5 +1,7 @@
 import { filmKey } from '../src/data/parseDiary.js'
 import { genreNames } from './genres.js'
+import { isSpecial } from './specials.js'
+import { countryOf } from './country.js'
 
 const API_URL = 'https://api.themoviedb.org/3'
 const IMAGE_URL = 'https://image.tmdb.org/t/p/w342'
@@ -147,7 +149,9 @@ function matched(movie, year) {
  *
  * Past `maxSaved` answers the oldest are dropped. A lookup still running never is.
  *
- * findFilm.details(id, signal) resolves to { directors, runtime, cast, countries } for that id, in one request.
+ * findFilm.details(id, signal) resolves to { directors, runtime, cast, countries } for that id, in one request,
+ * plus `special: true` for a comedy or TV special (see specials.js) and `country`, the one code it counts for on the
+ * countries slide (see country.js).
  * `directors` and `cast` are [{ id, name, photo }], photo being an image URL or null; `cast` is the first five,
  * in TMDB's billing order. `runtime` is in minutes, or null. `countries` are two-letter codes of where it was
  * made. These requests wait while any film is waiting to be searched.
@@ -229,15 +233,18 @@ export function createFilmFinder({ apiKey, fetch = globalThis.fetch, perSecond =
     [person.id, { id: person.id, name: person.name, photo: imageUrl(PHOTO_URL, person.profile_path) }])).values()]
 
   async function lookUpDetails(id, turn) {
-    // One request: the film, with its credits added to the answer.
-    const movie = await get(`movie/${id}`, { append_to_response: 'credits' }, { ...turn, low: true })
+    // One request: the film, with its credits, keywords and release dates added to the answer.
+    const movie = await get(`movie/${id}`, { append_to_response: 'credits,keywords,release_dates' }, { ...turn, low: true })
     const { crew = [], cast = [] } = movie.credits ?? {}
     const countries = (movie.production_countries ?? []).map((country) => country.iso_3166_1)
+    const country = countryOf(movie)
     return {
       directors: people(crew.filter((person) => person.job === 'Director')),
       runtime: Number.isInteger(movie.runtime) && movie.runtime > 0 ? movie.runtime : null, // TMDB says 0 for unknown
       cast: people(cast.toSorted((a, b) => a.order - b.order)).slice(0, MAIN_CAST),
       countries: countries.filter((code) => /^[A-Z]{2}$/.test(code)).slice(0, MOST_COUNTRIES),
+      ...(isSpecial(movie) && { special: true }),
+      ...(country && { country }),
     }
   }
 

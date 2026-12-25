@@ -4,7 +4,7 @@ import { CINEMAS, MIXED, pickCinema } from '../src/stats/cinema.js'
 import { getStats } from '../src/stats/getStats.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getCards, getUnready } from '../src/story/cards.js'
-import { SCENES } from '../src/story/designs/cinemaScenes.jsx'
+import { CINEMA_PHOTOS } from '../src/story/cinemaPhotos.js'
 import { genreNames } from '../server/genres.js'
 import { makeFilms, makeViewer, toEntries } from './madeUpDiaries.js'
 
@@ -26,26 +26,28 @@ const pick = (...groups) => pickCinema(...year(...groups))
 
 describe('pickCinema', () => {
   it.each([
-    ['drive-in', 'Horror'], ['drive-in', 'Western'], ['palace', 'Romance'], ['palace', 'Music'], ['palace', 'History'],
-    ['planetarium', 'Science Fiction'], ['planetarium', 'Fantasy'], ['matinee', 'Animation'], ['matinee', 'Family'],
+    ['late-show', 'Horror'], ['late-show', 'Western'], ['palace', 'Romance'], ['palace', 'Music'], ['palace', 'History'],
+    ['observatory', 'Science Fiction'], ['observatory', 'Fantasy'], ['rooftop', 'Animation'], ['rooftop', 'Family'],
     ['late-show', 'Crime'], ['late-show', 'Thriller'], ['late-show', 'Mystery'], ['library', 'Drama'],
-    ['library', 'Documentary'], ['library', 'War'], ['library', 'TV Movie'], ['multiplex', 'Action'],
-    ['multiplex', 'Adventure'], ['rooftop', 'Comedy'],
+    ['library', 'Documentary'], ['library', 'War'], ['library', 'TV Movie'], ['rooftop', 'Action'],
+    ['rooftop', 'Adventure'], ['rooftop', 'Comedy'],
   ])('gives %s to a year of %s', (id, genre) => {
     expect(pick([20, genre])).toMatchObject({ id, genres: [genre] })
   })
 
-  it('has every one of TMDB’s genres in one cinema, and a drawing for each cinema', () => {
+  it('has every one of TMDB’s genres in one set, and a photo for each of the five cinemas', () => {
     const all = genreNames([28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37])
     expect(CINEMAS.flatMap(({ genres }) => genres).sort()).toEqual(all.sort())
-    expect(Object.keys(SCENES).sort()).toEqual([...CINEMAS.map(({ id }) => id), MIXED].sort())
+    const places = ['late-show', 'library', 'observatory', 'palace', 'rooftop']
+    expect(Object.keys(CINEMA_PHOTOS).sort()).toEqual(places)
+    expect([...new Set([...CINEMAS.map(({ id }) => id), MIXED])].sort()).toEqual(places)
   })
 
   it('goes by how unusual a genre is, not by which there is most of', () => {
-    expect(pick([10, 'Drama'], [8, 'Horror'], [2, 'Comedy']).id).toBe('drive-in')
+    expect(pick([10, 'Drama'], [8, 'Horror'], [2, 'Comedy']).id).toBe('late-show')
   })
 
-  it('gives a year where nothing stands out the cinema on the corner', () => {
+  it('gives a year where nothing stands out the picture palace', () => {
     expect(pick([8, 'Drama'], [6, 'Comedy'], [4, 'Thriller'], [3, 'Action'], [3, 'Horror'], [3, 'Romance'], [3, 'Science Fiction']))
       .toEqual({ id: MIXED, reason: 'Your year had a bit of everything.', genres: [] })
   })
@@ -59,7 +61,7 @@ describe('pickCinema', () => {
   })
 
   it('lets a lot of a rare genre stand out by itself', () => {
-    expect(pick([7, 'Western'], [15, 'Drama'], [10, 'Comedy'], [8, 'Thriller'], [8, 'Action'])).toMatchObject({ id: 'drive-in', genres: ['Western'] })
+    expect(pick([7, 'Western'], [15, 'Drama'], [10, 'Comedy'], [8, 'Thriller'], [8, 'Action'])).toMatchObject({ id: 'late-show', genres: ['Western'] })
   })
 
   it('names a second genre only when there is enough of it', () => {
@@ -108,7 +110,7 @@ describe('pickCinema', () => {
         expect(list.filter((film) => film.genres.some((genre) => cinema.genres.includes(genre))).length).toBeGreaterThanOrEqual(list.length / 2)
       }
     }
-  })
+  }, 30_000) // 200 viewers: about 1 s alone, over the 5 s default on a busy computer
 })
 
 describe('the cinema slide', () => {
@@ -138,14 +140,14 @@ describe('the cinema slide', () => {
     const cinema = { id: 'palace', reason: 'You picked more romance than most.', genres: ['Romance'] }
     expect(getCardText('cinema', { cinema })).toEqual({
       kicker: 'Your year belongs in', title: 'A velvet picture palace',
-      subtitle: cinema.reason, joke: 'The back row is reserved. You know why.',
+      subtitle: cinema.reason, joke: 'Bring tissues. Share your popcorn.',
     })
-    expect(getCardText('cinema', { cinema: { ...cinema, genres: ['History'] } }).joke).not.toContain('back row')
+    expect(getCardText('cinema', { cinema: { ...cinema, genres: ['History'] } }).joke).not.toContain('tissues')
   })
 
-  it('doesn’t say Saturday before the Saturday Cartoon does', () => {
-    const cinema = { id: 'matinee', reason: '', genres: ['Animation'] }
-    expect(getCardText('cinema', { cinema }).title).toBe('The Saturday matinee')
-    expect(getCardText('cinema', { cinema, moviegoerType: { id: 'saturday-cartoon' } }).title).toBe('The morning matinee')
+  it('promises laughing on the rooftop only to a year of comedy', () => {
+    const joke = (genre) => getCardText('cinema', { cinema: { id: 'rooftop', reason: '', genres: [genre] } }).joke
+    expect(joke('Comedy')).toContain('laughing')
+    expect(joke('Action')).not.toContain('laughing')
   })
 })

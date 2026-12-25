@@ -3,7 +3,7 @@ import { withPosters } from '../src/data/posters.js'
 import { getStats } from '../src/stats/getStats.js'
 import { getCards, getUnready } from '../src/story/cards.js'
 import { getCardText, getTease } from '../src/story/cardText.js'
-import { getStubs, getTickets } from '../src/story/tickets.js'
+import { getStubs, getTickets, withFive } from '../src/story/tickets.js'
 import { diary } from './helpers.js'
 
 /** Films A to G of 2026, a month apart, A rated best. */
@@ -63,5 +63,24 @@ describe('the stubs behind number 1', () => {
       expect(y2).toBeGreaterThan(y)
       expect(width).toBeLessThan(0.25)
     }
+  })
+})
+
+describe('withFive', () => {
+  const titles = (films) => films.map((film) => film.title)
+
+  it('puts the five already shown first in the top films, whatever is known since', () => {
+    const stats = statsFor(rows())
+    const without = { ...stats, topReleases: stats.topReleases.slice(1) } // number 1 turned out to be a special
+    const kept = withFive(without, stats.topReleases.slice(0, 5))
+    expect(titles(kept.topReleases)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    expect(titles(getTickets(kept))).toEqual(['A', 'B', 'C', 'D', 'E'])
+  })
+
+  it('changes nothing when they still agree, or nothing has been shown', () => {
+    const stats = statsFor(rows())
+    expect(withFive(stats, null)).toBe(stats)
+    expect(withFive(stats, stats.topReleases.slice(0, 5))).toBe(stats)
+    expect(withFive(null, [])).toBeNull()
   })
 })

@@ -33,7 +33,7 @@ async function readFilms(body) {
 
 /**
  * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show and the film's TMDB id,
- * or null if its lookup failed. An item { id } is answered with { directors, runtime, cast, countries }.
+ * or null if its lookup failed. An item { id } is answered with { directors, runtime, cast, countries }, plus special and country.
  * If every lookup failed the status is 502, so the app knows not to send the rest. After `workMs` the answer is
  * sent as it stands, marked `partial`, with null for each film still being looked up. Resolves to
  * { status, body, partial }, or to null once `signal` aborts because the page has gone: its lookups are dropped.

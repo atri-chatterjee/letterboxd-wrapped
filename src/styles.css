@@ -162,6 +162,8 @@ html:has(.story[data-swipe]), html:has(.story[data-swipe]) body { overscroll-beh
 .swipe-bar[data-last] { justify-content: flex-start; align-items: flex-end; padding-bottom: calc(0.25rem + env(safe-area-inset-bottom)); }
 .swipe-bar .icon-button { pointer-events: auto; }
 .icon-button[aria-label='Next slide'] { background: var(--green); color: #fff; }
+/* Off while the slide is still arriving (see useArrived.js): dimmed, and not green. */
+.icon-button[aria-label='Next'][aria-disabled], .icon-button[aria-label='Next slide'][aria-disabled] { background: color-mix(in srgb, var(--light) 16%, transparent); color: var(--dim); cursor: default; }
 /* Low screens: a little lower, so the words don't crowd the line above. */
 @media (max-height: 500px) { .swipe-bar:has([data-hint]) { padding-top: 0.75rem; } }
 .swipe-next { position: relative; display: grid; justify-items: center; }

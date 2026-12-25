@@ -117,7 +117,7 @@ test('three years of a diary get three different questions, each before its answ
   const file = await importDiary(page, [2024, 2025, 2026])
   const asked = [
     [2026, 'What was your first film of 2026?', 'first-last', 'Film A 2026'],
-    [2025, /^Which film did you watch on \w+ 5\?$/, 'ratings', null],
+    [2025, /^Which film did you watch on \w+ 5\?$/, null, null], // right after the streak's place, whatever slide that leaves next
     [2024, 'Which film did you disagree with everyone on?', 'ratings', 'Film F 2024'],
   ]
   for (const [year, question, next, answer] of asked) {
@@ -143,7 +143,7 @@ test('three years of a diary get three different questions, each before its answ
     await choice(page, right).click()
     await expect(result(page)).toHaveText('Yes, you got it!')
     await button(page, 'Next').click()
-    await onCard(page, next)
+    await onCard(page, next ?? cards[cards.findIndex(({ id }) => id === 'guess') + 1].id)
   }
 })
 

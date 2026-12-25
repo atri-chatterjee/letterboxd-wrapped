@@ -190,7 +190,11 @@ test('no slide without a photo of either', async ({ page }) => {
 
 test('the hours slide, drawn', async ({ page }) => {
   await fakePeople(page, { runtime: 400 })
-  await toPeople(page)
+  await importZip(page)
+  // Every film's details are in before the story starts.
+  await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('letterboxd-wrapped-films'))?.films ?? {}).filter((row) => row[9]).length)).toBeGreaterThanOrEqual(14)
+  await startMovie(page)
+  await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   for (let i = 0; i < 8 && (await story(page).getAttribute('data-card')) !== 'hours'; i++) {
     const at = await story(page).getAttribute('data-card')
     await button(page, 'Next').click()

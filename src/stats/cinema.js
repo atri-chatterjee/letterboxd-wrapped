@@ -27,19 +27,22 @@ const WORDS = {
   Thriller: 'thrillers', 'TV Movie': 'TV movies', War: 'war films', Western: 'westerns',
 }
 
-/** Each cinema's genres, with the usual share of all of them together and how much that varies. */
+/**
+ * Sets of genres that go together, the cinema each leads to (some have more than one), with the usual share
+ * of all of a set's genres together and how much that varies.
+ */
 export const CINEMAS = [
-  { id: 'drive-in', genres: ['Horror', 'Western'], usual: 0.175, spread: 0.103 },
+  { id: 'late-show', genres: ['Horror', 'Western'], usual: 0.175, spread: 0.103 },
   { id: 'palace', genres: ['Romance', 'Music', 'History'], usual: 0.214, spread: 0.099 },
-  { id: 'planetarium', genres: ['Science Fiction', 'Fantasy'], usual: 0.243, spread: 0.108 },
-  { id: 'matinee', genres: ['Animation', 'Family'], usual: 0.116, spread: 0.084 },
+  { id: 'observatory', genres: ['Science Fiction', 'Fantasy'], usual: 0.243, spread: 0.108 },
+  { id: 'rooftop', genres: ['Animation', 'Family'], usual: 0.116, spread: 0.084 },
   { id: 'late-show', genres: ['Crime', 'Thriller', 'Mystery'], usual: 0.341, spread: 0.132 },
   { id: 'library', genres: ['Drama', 'Documentary', 'War', 'TV Movie'], usual: 0.443, spread: 0.148 },
-  { id: 'multiplex', genres: ['Action', 'Adventure'], usual: 0.28, spread: 0.13 },
+  { id: 'rooftop', genres: ['Action', 'Adventure'], usual: 0.28, spread: 0.13 },
   { id: 'rooftop', genres: ['Comedy'], usual: 0.296, spread: 0.136 },
 ]
-/** For a mixed year, where no cinema's genres stand out. */
-export const MIXED = 'corner'
+/** For a mixed year, where no set of genres stands out. */
+export const MIXED = 'palace'
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1)
 const both = (words) => words.join(' and ')

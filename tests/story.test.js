@@ -69,7 +69,7 @@ describe('getCardText', () => {
       const { film, list } = getCardText(id, stats)
       return film || list?.every((item) => item.film)
     })
-    expect(withFilm.map(({ id }) => id)).toEqual(['top-films', 'oldest', 'rewatches', 'first-last'])
+    expect(withFilm.map(({ id }) => id)).toEqual(['oldest', 'rewatches', 'top-films', 'first-last'])
   })
   it('keeps the most rewatched film apart from the others', () => {
     const rows = [['2024-01-01', 'A'], ['2025-01-01', 'A'], ['2025-01-02', 'B'], ['2026-01-01', 'B'], ['2026-01-02', 'A'], ['2026-01-03', 'A']]
@@ -169,15 +169,29 @@ describe('cards reached in a playing story', () => {
 
   it('rule out a question once its answer has been reached', () => {
     expect(passedKinds(list('opening', 'streak'))).toEqual([])
-    // All three go right before the ratings, so none can be added once it is reached.
-    expect(passedKinds(list('opening', 'ratings'))).toEqual(['hot-take', 'date', 'lowest'])
+    // Two go right before the ratings, and the date and the director come earlier, so none of these can be added then.
+    expect(passedKinds(list('opening', 'ratings'))).toEqual(['hot-take', 'date', 'director', 'lowest'])
     expect(passedKinds(list('opening'))).toEqual([])
   })
 
+  it('asks every question before any slide that shows its answer', () => {
+    const stats = { ...getStats(getSampleEntries(), 2025), director: {}, hours: { total: 9 }, cinema: {}, moviegoerType: {}, posterWall: [] }
+    const cards = ids(getCards(stats)).filter((id) => !id.startsWith('guess'))
+    expect(cards.slice(-9)).toEqual(['cinema', 'type', 'hours', 'ratings', 'tickets', 'top-films', 'first-last', 'credits', 'summary'])
+    for (const ask of ['hot-take', 'date', 'director', 'lowest', 'first']) {
+      const placed = ids(placeGuess(cards.map((id) => ({ id })), ask))
+      const at = placed.indexOf(`guess ${ask}`)
+      expect(at, ask).toBeGreaterThan(0)
+      placed.forEach((id, i) => {
+        if (answersShownBy(id).includes(ask)) expect(i, `${ask} before ${id}`).toBeGreaterThan(at)
+      })
+    }
+  })
+
   it('put the one guess card where its question goes', () => {
-    const cards = list('opening', 'streak', 'ratings', 'top-films', 'director', 'first-last')
+    const cards = list('opening', 'streak', 'director', 'ratings', 'top-films', 'first-last')
     const at = (ask) => { const placed = ids(placeGuess(cards, ask)); return placed[placed.indexOf(`guess ${ask}`) + 1] }
-    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['ratings', 'ratings', 'director', 'ratings', 'first-last'])
+    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['ratings', 'director', 'director', 'ratings', 'first-last'])
     expect(ids(placeGuess(placeGuess(cards, 'date'), 'first')).filter((id) => id.startsWith('guess'))).toEqual(['guess first'])
     expect(ids(placeGuess(cards, null))).toEqual(ids(cards))
     // Without the slide that answers it, there is nothing to guess ahead of; the lowest rated needs no slide.
@@ -191,7 +205,7 @@ describe('card designs', () => {
   it('has a design for every card', () => {
     // With a poster for every film, so the guess card can be asked.
     const posters = Object.fromEntries(getSampleEntries().map(({ filmKey }) => [filmKey, { poster: `${filmKey}.jpg`, genres: [] }]))
-    const cards = getCards({ ...withPosters(getStats(getSampleEntries(), 2025), posters), hotTake: {}, director: {}, hours: {}, cinema: {}, reviews: { count: 1, ofTopFilm: {} } })
+    const cards = getCards({ ...withPosters(getStats(getSampleEntries(), 2025), posters), hotTake: {}, director: {}, hours: {}, countries: [{}, {}], cinema: {}, reviews: { count: 1, ofTopFilm: {} } })
     expect(cards.map(({ id }) => id).filter((id) => !DESIGNS[id])).toEqual([])
     expect(cards).toHaveLength(Object.keys(DESIGNS).length)
   })

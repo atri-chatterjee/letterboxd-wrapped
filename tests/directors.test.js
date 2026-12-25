@@ -157,7 +157,7 @@ describe('saved directors', () => {
     saveFilms({ 'a|2000': film, 'b|2000': film }, 1000)
     saveDetails({ 'a|2000': { directors: [ada] }, 'b|2000': null, 'gone|2000': { directors: [bo] } }, 5000)
     expect(loadFilms(6000)).toEqual({ 'a|2000': { ...film, directors: [ada], runtime: null, cast: [], countries: [] }, 'b|2000': film })
-    expect(JSON.parse(store.get('letterboxd-wrapped-films'))).toMatchObject({ version: 5 })
+    expect(JSON.parse(store.get('letterboxd-wrapped-films'))).toMatchObject({ version: 7 })
     expect(JSON.parse(store.get('letterboxd-wrapped-films')).films['a|2000'][0]).toBe(1000)
 
     saveDetails({ 'b|2000': { directors: [{ ...bo, photo: 'https://evil.test/a.jpg' }] } }, 5000)

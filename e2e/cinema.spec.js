@@ -42,7 +42,7 @@ test('the cinema comes before the persona, and everything fits', async ({ page }
   await fits(page)
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}.png` })
   await page.setViewportSize({ width: 844, height: 390 })
-  await fits(page)
+  await expect(() => fits(page)).toPass() // the layout takes a few frames to follow
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-side.png` })
   await button(page, 'Next').click()
   await onCard(page, 'type')
@@ -50,11 +50,31 @@ test('the cinema comes before the persona, and everything fits', async ({ page }
   await onCard(page, 'cinema')
 })
 
+test('its photo is fetched before the slide, and no other', async ({ page }) => {
+  const photos = []
+  page.on('request', (request) => /\/assets\/.*\.webp$/.test(request.url()) && photos.push(request.url()))
+  await toCinema(page)
+  const photo = page.locator('img.cinema-scene')
+  await expect.poll(() => photo.evaluate((image) => image.complete && image.naturalWidth)).toBe(1200)
+  expect(new Set(photos).size).toBe(1)
+})
+
+test('without its photo, the slide shows its words and no gap', async ({ page }) => {
+  await page.route('**/assets/*.webp', (route) => route.fulfill({ status: 404 }))
+  await toCinema(page)
+  await expect(page.locator('.cinema[data-no-photo]')).toBeVisible()
+  await expect(page.locator('.cinema-scene')).toHaveCount(0)
+  await page.waitForTimeout(2800)
+  const why = await page.locator('.cinema-why').boundingBox()
+  const name = await page.locator('.cinema-name').boundingBox()
+  expect(why.y - (name.y + name.height)).toBeLessThan(60)
+})
+
 test.describe('with reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
   test('the card is complete at once', async ({ page }) => {
     await toCinema(page)
-    await expect(page.locator('.cinema-light').first()).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.cinema-scene')).toHaveCSS('animation-name', 'none')
     await expect(page.locator('.cinema-joke')).toHaveCSS('opacity', '1')
   })
 })

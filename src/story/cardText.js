@@ -158,6 +158,8 @@ const TEXT = {
     subtitle: `Your first and last films of ${year}.`,
   }),
 
+  countries: ({ countries }) => ({ title: `Your films came from ${countries.length} countries` }),
+
   cinema: ({ cinema, moviegoerType }) => getCinemaText(cinema, moviegoerType),
 
   type: ({ moviegoerType }) => ({

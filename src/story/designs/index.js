@@ -1,5 +1,6 @@
 import { Streak, Total } from './charts.jsx'
 import Cinema from './Cinema.jsx'
+import Countries from './Countries.jsx'
 import Credits from './Credits.jsx'
 import Director from './Director.jsx'
 import { FirstLast, Oldest, Rewatches, TopFilms } from './films.jsx'
@@ -28,6 +29,7 @@ export const DESIGNS = {
   'year-reviews': YearReviews,
   oldest: Oldest,
   'first-last': FirstLast,
+  countries: Countries,
   cinema: Cinema,
   type: MoviegoerType,
   credits: Credits,

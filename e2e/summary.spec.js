@@ -77,6 +77,7 @@ test('the last page has no headline: the picture and its buttons sit in the midd
   const sizes = [page.viewportSize(), ...[[1440, 900], [1650, 780], [390, 664], [402, 700], [402, 874], [402, 620], [844, 390]].map(([width, height]) => ({ width, height }))]
   for (const size of sizes) {
     await page.setViewportSize(size)
+    await page.waitForTimeout(1200) // the black bars move to their new height
     const at = `${size.width}x${size.height}`
     const sheet = await page.locator('.one-sheet').boundingBox()
     const controls = await page.locator('.summary-actions button:visible, .summary-actions select').evaluateAll((all) => {

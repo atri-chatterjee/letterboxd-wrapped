@@ -31,10 +31,11 @@ function getSizes({ width, height }, count) {
 /**
  * The top films as cinema tickets: tear the pack open, then turn them over one by one, from the last
  * number to number 1. A ticket shows its number until it is turned, then only its film's poster.
- * Turning number 1 bursts gold stubs from behind it. `finished` shows them all turned, with no burst.
+ * Turning number 1 bursts little red tickets from behind it. `finished` shows them all turned, with no burst.
  */
-export default function Tickets({ stats, finished }) {
-  const [tickets] = useState(() => getTickets(stats))
+export default function Tickets({ stats, finished, onShow }) {
+  // The five can still change while the pack is shut, as it shows none of them. Tearing it settles them.
+  const [tickets, setTickets] = useState(() => getTickets(stats))
   const count = tickets.length
   const [torn, setTorn] = useState(finished)
   const [turned, setTurned] = useState(finished ? count : 0) // how many, from the last number up
@@ -47,6 +48,17 @@ export default function Tickets({ stats, finished }) {
     if (keys.current) area.current.querySelector('[data-next]')?.focus()
   }, [torn, turned])
   const { title } = getCardText('tickets', stats)
+  // Come back to already open: what it shows is settled now, if it wasn't.
+  useEffect(() => {
+    if (finished) onShow(tickets)
+  }, [])
+  const tear = () => {
+    const now = getTickets(stats)
+    const five = now.length ? now : tickets // a new one's poster may not be in yet
+    setTickets(five)
+    setTorn(true)
+    onShow(five)
+  }
   const sizes = box && getSizes(box, count)
   const next = count - turned // the rank to turn next; 0 once all are
 
@@ -110,7 +122,7 @@ export default function Tickets({ stats, finished }) {
               aria-label={`Tear open ${title.replace('Y', 'y')}`}
               aria-hidden={torn || undefined}
               tabIndex={torn ? -1 : undefined}
-              onClick={(event) => press(event, () => setTorn(true))}
+              onClick={(event) => press(event, tear)}
             >
               <span className="pack-strip" aria-hidden="true">Tear here</span>
               <span className="pack-body" aria-hidden="true"><span>{title}</span></span>
