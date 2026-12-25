@@ -1,22 +1,29 @@
 import { chooseGuess, getGuess, KINDS, QUESTIONS } from './guess.js'
+import { getTicketFilms, getTickets } from './tickets.js'
 
 /** Whether the top films card quotes a review under its number 1 film. */
 export const hasTopReview = (stats) => stats.topReleases.length >= 3 && Boolean(stats.reviews?.ofTopFilm)
+
+/** Whether the month and day card can tell each of its two halves. */
+export const showsMonth = (s) => s.totalEntries >= 5 && s.busiestMonth.tied.length <= 2
+export const showsDay = (s) => s.totalEntries >= 5 && s.favoriteWeekday.tied.length <= 2
 
 // Which cards a year gets, in order. A card is skipped when `when` is false.
 const CARDS = [
   { id: 'opening', when: () => true },
   { id: 'total', when: () => true },
-  { id: 'busiest-month', when: (s) => s.totalEntries >= 5 && s.busiestMonth.tied.length <= 2 },
-  { id: 'weekday', when: (s) => s.totalEntries >= 5 && s.favoriteWeekday.tied.length <= 2 },
+  { id: 'month-day', when: (s) => showsMonth(s) || showsDay(s) },
   { id: 'streak', when: (s) => s.longestStreak.length >= 2 },
   { id: 'ratings', when: (s) => s.ratings.count >= 3 },
   { id: 'hot-take', when: (s) => Boolean(s.hotTake) || (s.ratedPending && s.rankedFilms.length >= 1), unready: (s) => !s.hotTake },
+  { id: 'tickets', when: (s) => getTicketFilms(s).length > 0, unready: (s) => !getTickets(s).length },
   { id: 'top-films', when: (s) => s.topReleases.length >= 3 },
-  { id: 'director', when: (s) => Boolean(s.director || (s.directorPending && s.uniqueFilms >= 2)), unready: (s) => !s.director },
+  { id: 'director', when: (s) => Boolean(s.director || s.actor || (s.peoplePending && s.uniqueFilms >= 2)), unready: (s) => !(s.director || s.actor) },
   { id: 'year-reviews', when: (s) => s.reviews?.count > 0 },
   { id: 'oldest', when: (s) => s.uniqueFilms >= 2 && s.oldestFilm !== null },
   { id: 'rewatches', when: (s) => s.rewatches.count >= 1 },
+  { id: 'hours', when: (s) => Boolean(s.hours || (s.hoursPending && s.totalEntries >= 5)), unready: (s) => !s.hours },
+  { id: 'cinema', when: (s) => Boolean(s.cinema || (s.cinemaPending && s.uniqueFilms >= 10)), unready: (s) => !s.cinema },
   { id: 'type', when: (s) => s.moviegoerType !== null },
   { id: 'first-last', when: (s) => s.totalEntries >= 2 },
   { id: 'credits', when: () => true },

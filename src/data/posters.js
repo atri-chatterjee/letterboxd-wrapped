@@ -1,3 +1,4 @@
+import { pickCinema } from '../stats/cinema.js'
 import { getTakes, pickHotTake } from '../stats/hotTake.js'
 import { releasedIn, TOP_FILM_COUNT } from '../stats/getStats.js'
 import { getCards } from '../story/cards.js'
@@ -143,6 +144,8 @@ export function withPosters(stats, posters) {
     hotTake: pickHotTake(stats.rankedFilms, posters), // ratedPending says whether it may still be found
     takes: getTakes(stats.rankedFilms, posters),
     ratedPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
+    cinema: pickCinema(stats.credits, posters),
+    cinemaPending: stats.credits.some((film) => posters[keyOf(film)] === undefined),
     rewatches: {
       ...stats.rewatches,
       films: stats.rewatches.films.map(addOrPending),

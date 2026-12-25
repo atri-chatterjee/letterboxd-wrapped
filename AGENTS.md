@@ -16,7 +16,7 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 
 - Vite allows one dev server per project folder. If one is already running, use it, or test a build with `npm run preview`.
 - `.github/workflows/test.yml` runs `npm test`, the Vercel build and `npm run test:e2e` on every pull request and on pushes to `main`. It holds a copy of the build command in `vercel.json`, and needs no secrets or `.env`. Keep it that way: the repo is public.
-- A plain build has no posters, director slide or hottest take slide. Vercel builds with `POSTERS_API=1` (see `vercel.json`).
+- A plain build has no posters, director and actor slide, hours slide, hottest take slide or cinema slide. Vercel builds with `POSTERS_API=1` (see `vercel.json`).
 - `make stats` reads a real export ZIP in the project folder and prints it. Don't run it.
 
 ## Map
@@ -24,12 +24,13 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 - `src/App.jsx`: screens, the poster lookup, and settling each story.
 - `src/story/loadStory.js`: the movie's script loads apart from the first page, in the background, with one reload if it fails. With a saved diary the build asks for it alongside the first page (`preloadMovie` in `vite.config.js`). Don't import `StoryPlayer.jsx` or anything only the movie needs into the first page. Styles stay in one file (`cssCodeSplit: false`).
 - `src/story/cards.js`: slide order and when each slide is skipped.
+- `src/story/tickets.js`: which films get a ticket, and the fact on each. `Reveal.jsx`: teased slides.
 - `src/story/pace.js`: `SLOW`, the one overall speed setting (higher is slower). `PACE` follows from it.
 - `src/story/cardText.js`: each slide's words. `src/story/designs/`: each slide's look; `index.js` maps card id to component.
 - `src/story/StoryPlayer.jsx`, `usePlayback.js`: progress bar, taps and keys. `useSwipe.js`: swiping on phones, and what counts as a phone.
 - `src/story/summary.js`, `summaryImage.js`: the last slide and the shared image.
-- `src/stats/`: `getStats.js` (pure), the hottest take (`hotTake.js`), personas (`types/`, `moviegoerType.js`, `settleType.js`).
-- `src/data/`: reading the export, poster answers, directors (`directors.js`, `useDirector.js`), and what is saved in the browser.
+- `src/stats/`: `getStats.js` (pure), the hottest take (`hotTake.js`), the cinema (`cinema.js`), personas (`types/`, `moviegoerType.js`, `settleType.js`).
+- `src/data/`: reading the export, poster answers, film details (directors, running time, cast, countries: `directors.js`, `useDirector.js`), and what is saved in the browser.
 - `server/tmdb.js`: matches films on TMDB, keeping up to 50,000 answers in memory. `server/postersPlugin.js`: `/api/posters` on the dev server. `api/posters.js`: the same on Vercel.
 - `vercel.json`: the build, the function, and the security headers on every page (no full content security policy).
 - `scripts/calibrate-types.js`: run `npm run calibrate-types` after changing a persona.
@@ -39,34 +40,43 @@ Adding a slide takes an entry in `cards.js`, words in `cardText.js`, a component
 ## Data flow
 
 1. The ZIP is read in the browser (`src/data/parseExport.js`). The diary and reviews are never uploaded. A file, or an unzipped diary or reviews file, over 100 MB is refused.
-2. Only film titles and years, and then TMDB's film ids (for directors, after the posters), go to `/api/posters`, which asks TMDB. The key stays on the server. Reviews, ratings and dates are never sent.
+2. Only film titles and years, and then TMDB's film ids (for directors, cast, running time and countries, after the posters), go to `/api/posters`, which asks TMDB. The key stays on the server. Reviews, ratings and dates are never sent.
 3. Answers are saved in `localStorage` for 30 days (`src/data/savedFilms.js`). **Raise `VERSION` there whenever film matching or the answer format changes**, or old answers stay.
 4. The diary and each year's persona are saved in the browser too. "Use a different file" clears all of it.
 5. The film list and persona are settled once per story, so nothing changes while it plays.
 
 ## Product rules
 
-- The movie waits for the viewer: no slide moves on by itself, and there is no play or pause. On computers and tablets a click or tap goes on (the left third goes back), except on the guess slide, where one that misses the posters does nothing. The arrow keys and Space move too; Escape or X goes to the last slide. Next is a green button, the only one of the story controls that is. The progress bar shows position only. Only the 3-2-1 countdown and the opening curtain run unprompted.
+- The movie waits for the viewer: no slide moves on by itself, and there is no play or pause. On computers and tablets a click or tap goes on (the left third goes back), except on the guess and ticket slides, where one that misses the posters or tickets does nothing. The arrow keys and Space move too; Escape or X goes to the last slide. Next is a green button, the only one of the story controls that is. The progress bar shows position only. Only the 3-2-1 countdown and the opening curtain run unprompted.
 - Phones (touch, and narrower than 600px or lower than 500px) swipe up for the next slide and down for the one before; taps on empty space and sideways swipes do nothing. The card follows the finger, one swipe moves one slide, and its animations start once it arrives. Small arrows at the bottom, "Next slide" (green) and "Previous slide", do the same for those who can't swipe: no down arrow on the first slide, and only the down arrow, in the corner, on the last.
 - The first slide shows the way on once the opening is over: on phones "Swipe up" over a gently rising up arrow, elsewhere the Next button nudging right. Still, without movement, when motion is reduced. No words about keys.
-- Buttons and highlights are Letterboxd green `#00ac1c`; the one exception is the red outline on a wrong pick on the guess slide. Buttons are that green with white bold text. Their names are "Import", "Start the movie", "Share" and "Play again". The import page shows one green button at a time: "Get my data" (opens Letterboxd's export in a new tab), then "Import" in the same place. A text link under it, "I already have my data" or "Get my data again", covers the other case. The step is kept for the tab only. On computers with a mouse, a dashed box around "Import" says a ZIP can be dropped. It turns green while a file is held over the page, on either step.
+- Teasers: a teased slide shows one short line first, then gives way by itself, once a play. It is part of the slide, so going on during the line moves to the next slide, and coming back shows it finished. Reduced motion shows no line. The tickets and rewatches have one; to add one, add an entry to `TEASES` in `cardText.js`.
+- Top five tickets, just before the top 10: tear the pack open and the tickets lie face down, showing their numbers; each tap, click or key turns the next one over, from the last number to number 1. A turned ticket shows its film's poster and nothing else. All stay open, at every size: one row with number 1 last and larger, or in a tall space number 1 above the others. One short line under them prompts, and nothing once all are open. The first five of the top 10 that have a poster; skipped below three.
+- Buttons and highlights are Letterboxd green `#00ac1c`; the one exception is the red outline on a wrong pick on the guess slide. Buttons are that green with white bold text. Their names are "Import", "Start the movie", "Share" and "Play again". The import page shows one green button at a time: "Get my data" (in a new tab: on computers Letterboxd's export, which downloads by itself; on phones and tablets its Data settings page, because the Letterboxd app claims the export's address. After that, a line by "Import" says to tap "Export your data" there; see `src/ui/device.js`), then "Import" in the same place. A text link under it, "I already have my data" or "Get my data again", covers the other case. The step is kept for the tab only. On computers with a mouse, a dashed box around "Import" says a ZIP can be dropped. It turns green while a file is held over the page, on either step.
 - No blank poster tiles. A film without a poster is left out of a poster layout or replaced by the next one.
 - Hottest take: the rated film furthest from TMDB's average (at least 200 votes, a poster and a 1 star gap). Without one the slide is skipped.
+- "Your cinema", right before the persona: a drawn place for the year's genres, with its name, one line saying why (it must be true for that year) and a short joke, nothing more. `src/stats/cinema.js` picks the cinema whose genres are furthest above usual, not the most watched; with none, the cinema on the corner. Skipped with fewer than 10 films with genres, under 9 in 10 films found, or lookups not in when it's due. Words are in `src/story/cinemaText.js`, drawings in `designs/cinemaScenes.jsx` (keep what matters between x 180 and 620, the sides are cropped). Its joke mustn't repeat the persona's; no list or chart of genres.
 - One guess slide a play (`src/story/guess.js`; to add a question, add one entry to `QUESTIONS`). Five questions take turns, in this order: hot take (before its slide), a date ("Which film did you watch on March 14?", after the streak slide's place), director (before the director slide), lowest rated (before the hot take), first film of the year (before first and last). Each play (Play again, another year, after a reload) asks the one after the last asked; with none saved, a diary's years take turns, oldest first. The last one repeats only when no other can or might still be asked. Only the last question, and the last date asked about, are saved (`src/data/savedGuess.js`), once the slide has shown; "Use a different file" clears them. Within a play the question and choices stay, and a play never has two. A question isn't first asked after its answer has been on screen (the credits show the first film). After a tap the answer stays until the viewer goes on. No TV shows or missing pictures; a question without a right answer and two fair wrong ones is skipped.
   - Hot take: wrong films have a gap at least a star smaller.
   - Date: a day with exactly one film, not one of the streak's days nor the first or last film's; a different day each time where there is one.
   - Lowest: only when one film alone is rated lowest (rating as in the top 10) and it isn't the hottest take; wrong ones are the lowest rated that are higher.
-  - Director: photos with names; the director slide's director, only if truly the most watched with nobody level; wrong ones have two films fewer or half as many. It uses the slide's lookups and asks TMDB nothing more.
+  - Director: photos with names; the director and actor slide's director, only if truly the most watched with nobody level; wrong ones have two films fewer or half as many. It uses the slide's lookups and asks TMDB nothing more.
   - First: wrong films were first watched on a later day (not the last film); not asked when the streak slide shows the first film.
-- Director of the year: most different films that year (at least 2), then average rating, then latest watch; the first of those with a TMDB photo. Never "he" or "she". The slide is skipped if there is none, or directors aren't in when it's due.
+- Hours watched (after rewatches; `src/stats/hours.js`): every diary entry's running time, rewatches included, in whole hours rounded down. Skipped with fewer than 5 entries, under an hour, when fewer than 90% of entries have a running time, or while any film is unanswered. The words are "hours watched"; a total that misses any entry shows a plus after the number, read out as "more than". The slide is the number and the longest film, nothing else; that film has no poster tile if it has no poster.
+- Actor of the year (`src/stats/actor.js`): most different films, at least 3, then average rating, then latest watch; the first of those with a TMDB photo, from each film's first five cast.
+- The director and actor share one slide (card id `director`), "Your people of the year": photo, name and number of films each. With only one of them the title names that one; the same person shows once with both counts; with neither it is skipped. Photos are loaded before it can show, so none is empty.
+- Director of the year: most different films that year (at least 2), then average rating, then latest watch; the first of those with a TMDB photo. Never "he" or "she". The slide is passed over if the directors, cast or photos aren't in when it's due.
 - No TV series. A single episode listed as a film stays, with its season's poster.
 - Top 10: films released in the chosen year, by the Letterboxd or the TMDB year, without stars.
+- One slide tells the busiest month and then the favorite weekday (`MonthAndDay.jsx`), side by side or stacked. A half with more than two tied, or under 5 diary entries, is left out, and with neither the slide is skipped. The favorite day shows its posters, or a seating plan of the week without them. The longest streak has its own slide after it.
 - The last slide's five films are the first five of the top 10. A year with no releases shows its best films of any year.
 - The last slide has a "Select a different year" dropdown.
 - The last slide has a small "Powered by TMDB" line at the bottom, with TMDB's logo for the word. It isn't a link, and isn't on the shared picture.
 - A persona doesn't repeat across a diary's years.
 
-Removed on purpose. Don't bring these back in the app: the privacy line, the "independent fan project" line, an About link, the demo, a list of export steps, the "i" help button beside the import page's button, the arrow-key hint, the "You logged N films" line, the logo's link, the red curtain behind the persona (the opening curtain stays), the favorite decade slide, the total word count on the reviews slide, a number 1 question on the guess slide, and the genre slide (the lookup's genres stay, for the personas). The README keeps its own TMDB and fan-project notes.
+Slides are kept simple: one answer and one picture, no extra captions or jokes.
+
+Removed on purpose. Don't bring these back in the app: the film age slide, separate busiest month and weekday slides, posters for the other six weekdays, the privacy line, the "independent fan project" line, an About link, the demo, a list of export steps, the "i" help button beside the import page's button, the arrow-key hint, the "You logged N films" line, the logo's link, the red curtain behind the persona (the opening curtain stays), the favorite decade slide, the total word count on the reviews slide, a number 1 question on the guess slide, the genre slide (the lookup's genres stay, for the personas), and the hand on the first slide. The README keeps its own TMDB and fan-project notes.
 
 ## Phones
 
@@ -79,7 +89,9 @@ Removed on purpose. Don't bring these back in the app: the privacy line, the "in
 
 - Each slide's animation plays once and then stays, fully shown. Only the persona's spin and the camera flashes loop. The credits roll ends on its last line.
 - Write delays inside a slide at pace 1 and divide by `var(--pace)`. Multiply real-second timings by `var(--slow)`. Buttons, slide fades, the countdown and the opening curtain don't follow `SLOW`.
+- Most slides open the same way, picture, then headline, then small text, all there in 1.3 seconds. Mark a slide's parts with `arrive-picture`, `arrive-head` and the `Subtitle` component (which carries `arrive-small`); `styles.css` has the timings. `--after` (a time) holds a group back. Bars in a picture finish within its time, and rating stars arrive filled. Going back shows them finished. The opening, streak, hot take, Guess first, rewatches, persona, credits and last page keep their own order; there `Subtitle` takes `at`.
 - Base CSS describes the finished slide; animations only set the start. Reduced motion switches them off.
+- Turn things over with a flat flip (narrow to nothing, swap sides, widen). WebKit can show a 3D flip's back through its front. Check the middle of a turn too.
 
 ## Safety
 

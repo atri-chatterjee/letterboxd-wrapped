@@ -1,8 +1,8 @@
 # Letterboxd Wrapped
 
-Your year in film as a tap-through story. Upload your Letterboxd export to see your busiest month, longest streak, top-rated films, oldest film and more.
+Your year in film as a tap-through story. Upload your Letterboxd export to see your busiest month, longest streak, top-rated films, oldest film, hours watched and more.
 
-Each slide waits for you. On a phone, swipe up to go on and down to go back, or use the small arrows. Elsewhere, click to go on (the left third of the screen goes back), or use the arrow keys or Space. X or Escape jumps to the last page.
+Each slide waits for you, and your top five come as cinema tickets to tear open. On a phone, swipe up to go on and down to go back, or use the small arrows. Elsewhere, click to go on (the left third of the screen goes back), or use the arrow keys or Space. X or Escape jumps to the last page.
 
 Your export is read in your browser and never uploaded. If you turn on posters, the titles and years of all films in each year you open are sent to TMDB, through the app's server, and then TMDB's ids for those films, to ask who directed them. Nothing else from your diary is.
 
@@ -22,7 +22,7 @@ No `make`? Run `npm install`, then `npm run dev`.
 
 ## Get your Letterboxd data
 
-1. In the app, choose **Get my data**. It opens Letterboxd's export in a new tab. You can also open **Settings → Data** on the Letterboxd website and choose **Export your data**.
+1. In the app, choose **Get my data**. On a computer it opens Letterboxd's export in a new tab, and the ZIP downloads. On a phone or tablet it opens the Data settings page on the Letterboxd website (not the app, which has no export); tap **Export your data** there.
 2. Back in the app, the button now reads **Import**. Choose it (if you already had your data, choose **I already have my data** first) and pick the ZIP you downloaded, or drop it on the page (on a computer, a box around **Import** says so). If your computer unzipped it, use `diary.csv`. A file over 100 MB, or a diary or reviews file over 100 MB unzipped, is refused.
 
 Only films logged with a date count.
@@ -31,7 +31,7 @@ Your diary is remembered in this browser only, so you don't have to import it ag
 
 ## Movie posters (optional)
 
-The app can look up posters and genres, and spot TV shows, on [TMDB](https://www.themoviedb.org) with a free API key.
+The app can look up posters and genres, and spot TV shows, on [TMDB](https://www.themoviedb.org) with a free API key. With genres, the movie also shows "Your cinema", a drawn place that fits your year.
 
 1. Get a key from your [TMDB API settings](https://www.themoviedb.org/settings/api).
 2. Run `cp .env.example .env`.
@@ -39,11 +39,11 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 
 `.env` is git-ignored. Never commit it.
 
-**What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year, which opens first. A film that isn't found, or is little known, is also searched among TMDB's TV shows. Once the posters are in, each matched film's directors are asked for by its TMDB id, for the director of the year card. Your browser then loads the images from TMDB. Without a key, nothing is sent.
+**What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year, which opens first. A film that isn't found, or is little known, is also searched among TMDB's TV shows. Once the posters are in, each matched film's directors, cast, running time and countries are asked for by its TMDB id, in one request, for the director and actor card and the hours watched card. Your browser then loads the images from TMDB. Without a key, nothing is sent.
 
 **TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if a TV show has its title and started within a year of it, and no TMDB movie with that title is as close in year, or the show is far better known. If the lookup fails, the entry stays in. A single episode, listed as "Series: Episode", counts as a film and shows its season's poster. Your saved diary isn't changed. The lookup has until you go past the opening slide; a show found later stays in until you start the story again.
 
-**Where it works:** with `make start`, and on Vercel (see below). The key stays on the server, never in the browser. Any other build (`npm run build`) has no server, so it has no posters, hottest take card or director card, and TV shows count as films.
+**Where it works:** with `make start`, and on Vercel (see below). The key stays on the server, never in the browser. Any other build (`npm run build`) has no server, so it has no posters, hottest take card, director and actor card or hours card, and TV shows count as films.
 
 ## Deploy to Vercel
 

@@ -16,8 +16,6 @@ const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 
 const FRAME = { width: 4, height: 3, gap: 0.8 }
 const MAX_STEPS = 60 // the most groups the frames light up in
-const MOST_BLURRED = 40 // more posters than this cut in, which is lighter work than a blur
-const LIGHTING = 1.6 // seconds, the same as the counting number
 
 /** Lays out one frame per film in a block, as SVG paths that light up in order. */
 export function getFrames(count) {
@@ -71,14 +69,12 @@ function PosterWall({ films }) {
   // Each poster is two tracks wide, so a short last row can be centered on a half step.
   const layout = { '--tracks': columns * 2, '--poster': `${poster}px`, '--gap': `${poster * WALL_GAP}px` }
   return (
-    <div className="wall" ref={wall} aria-hidden="true">
+    <div className="wall arrive-picture" ref={wall} aria-hidden="true">
       <div className="wall-posters" style={layout}>
         {films.map((film, i) => (
           <div
             key={i}
-            className={films.length > MOST_BLURRED ? 'cut-in' : 'focus-in'}
             style={{
-              '--at': `${0.3 + (LIGHTING * i) / films.length}s`,
               gridColumnStart: i === lastRowAt ? columns - lastRow + 1 : undefined,
             }}
           >
@@ -103,7 +99,7 @@ export function Total({ stats }) {
   return (
     <>
       <div className="split" data-wall={hasWall}>
-        <h2 className="tally" style={{ '--digits': String(count).length }}>
+        <h2 className="tally arrive-head" style={{ '--digits': String(count).length }}>
           <span className="sr-only">{title}</span>
           <CountUp count={count} />
           <span aria-hidden="true">{title.split(' ')[1]}</span>
@@ -111,36 +107,14 @@ export function Total({ stats }) {
         {hasWall ? (
           <PosterWall films={posters} />
         ) : count > 0 && (
-          <svg className="frames" viewBox={`0 0 ${width} ${height}`} style={{ '--columns': columns }} aria-hidden="true">
+          <svg className="frames arrive-picture" viewBox={`0 0 ${width} ${height}`} style={{ '--columns': columns }} aria-hidden="true">
             {steps.map((path, i) => (
-              <path key={i} d={path} className="cut-in" style={{ '--at': `${0.3 + (LIGHTING * (i + 1)) / steps.length}s` }} />
+              <path key={i} d={path} />
             ))}
           </svg>
         )}
       </div>
-      <Subtitle at={2.2}>{subtitle}</Subtitle>
-    </>
-  )
-}
-
-/** Twelve columns of light, one per month. */
-export function BusiestMonth({ stats }) {
-  const { title, subtitle } = getCardText('busiest-month', stats)
-  const { tied, count } = stats.busiestMonth
-  return (
-    <>
-      <div className="months-body">
-        <Title className="focus-in">{title}</Title>
-        <div className="months" aria-hidden="true">
-          {stats.months.map((films, month) => (
-            <div key={month} className="month" data-peak={tied.includes(month)}>
-              <i style={{ '--share': films / count, '--i': month }} />
-              <span>{monthName(month)[0]}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <Subtitle at={1.7}>{subtitle}</Subtitle>
+      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }
@@ -210,12 +184,12 @@ export function Ratings({ stats }) {
   return (
     <>
       <div className="split">
-        <h2 className="tally" style={{ '--digits': averageText(average).length }}>
+        <h2 className="tally arrive-head" style={{ '--digits': averageText(average).length }}>
           <span className="sr-only">{title}</span>
-          <span className="tally-number focus-in" aria-hidden="true">{averageText(average)}</span>
+          <span className="tally-number" aria-hidden="true">{averageText(average)}</span>
           <span aria-hidden="true">{title.split(' ')[1]}</span>
         </h2>
-        <div className="ratings" aria-hidden="true">
+        <div className="ratings arrive-picture" aria-hidden="true">
           <div className="rating-columns">
             {distribution.map(({ rating, count }, i) => (
               <i key={rating} data-peak={count === most} style={{ '--share': count / most, '--i': i }} />
@@ -224,7 +198,7 @@ export function Ratings({ stats }) {
           <div className="stars" style={{ '--lit': `${average * 20}%` }} />
         </div>
       </div>
-      <Subtitle at={1.9}>{subtitle}</Subtitle>
+      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }

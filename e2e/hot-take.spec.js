@@ -50,7 +50,7 @@ const fits = (page) => page.locator('.card-hot-take').evaluate((card) => {
 const lastEnd = (page) => page.locator('.card-hot-take').evaluate((card) =>
   Math.max(0, ...card.getAnimations({ subtree: true }).map((animation) => animation.effect.getComputedTiming().endTime)) / 1000)
 
-test('shows the film you loved and others did not, between the ratings and the top films', async ({ page }) => {
+test('shows the film you loved and others did not, between the ratings and the top five', async ({ page }) => {
   await play(page, LOVED)
   await goToRatings(page)
   await goToHotTake(page)
@@ -62,7 +62,7 @@ test('shows the film you loved and others did not, between the ratings and the t
   expect(await lastEnd(page)).toBeLessThan(2.5) // it is all there soon
   await expect.poll(() => fits(page)).toBe(true)
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'tickets')
   await button(page, 'Previous').click()
   await onCard(page, 'hot-take')
 })
@@ -82,7 +82,7 @@ test('stays until the viewer goes on', async ({ page }) => {
   await page.waitForTimeout(7000)
   await onCard(page, 'hot-take')
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'tickets')
 })
 
 test('is complete at once with reduced motion', async ({ page }) => {
@@ -98,12 +98,12 @@ test('is left out when no rating differs by a star', async ({ page }) => {
   await play(page, [['Paper Comets', 3.5, 7], ['Night Ferry', 4, 7.6], ['Brass Weather', 4, 8.2]])
   await goToRatings(page)
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'tickets')
 })
 
 test('is passed over while the lookup has not answered', async ({ page }) => {
   await play(page, LOVED, { answers: false })
   await goToRatings(page)
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'top-films') // no posters yet, so no tickets either
 })

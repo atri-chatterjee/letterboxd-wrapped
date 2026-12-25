@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPostersEndpoint } from '../server/postersPlugin.js'
 import { createFilmFinder } from '../server/tmdb.js'
-import { fetchDirectors, pickDirector, rankDirectors } from '../src/data/directors.js'
-import { loadFilms, saveDirectors, saveFilms } from '../src/data/savedFilms.js'
+import { fetchDetails, pickDirector, rankDirectors } from '../src/data/directors.js'
+import { loadFilms, saveDetails, saveFilms } from '../src/data/savedFilms.js'
 import { getCards, getUnready } from '../src/story/cards.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getStats } from '../src/stats/getStats.js'
@@ -51,7 +51,8 @@ describe('the director of the year', () => {
 
   it('passes over one without a photo, or whose photo will not load', () => {
     expect(pickDirector(credits, posters).director).toMatchObject({ name: 'Bo', count: 2, photo: bo.photo })
-    expect(pickDirector(credits, posters, {}, new Set([bo.photo])).director).toBeNull()
+    // With no director to show there is no question about one either.
+    expect(pickDirector(credits, posters, {}, new Set([bo.photo]))).toMatchObject({ director: null, quiz: null })
   })
 
   it('names nobody while anything is still being looked up', () => {
@@ -88,9 +89,9 @@ describe('the director of the year', () => {
     const stats = getStats(diary([['2026-01-01', 'A'], ['2026-01-02', 'B']]), 2026)
     const director = { name: 'Ada', count: 2, photo: ada.photo, films: [] }
     expect(getCards(stats).map((card) => card.id)).not.toContain('director')
-    const waiting = getCards({ ...stats, directorPending: true })
-    expect(getUnready(waiting, { ...stats, directorPending: true })).toContain(waiting.findIndex((card) => card.id === 'director'))
-    expect(getCardText('director', { ...stats, director }).subtitle).toBe('You watched 2 films by them.')
+    const waiting = getCards({ ...stats, peoplePending: true })
+    expect(getUnready(waiting, { ...stats, peoplePending: true })).toContain(waiting.findIndex((card) => card.id === 'director'))
+    expect(getCardText('director', { ...stats, director }).people[0].line).toBe('You watched 2 films by them.')
   })
 })
 
@@ -103,19 +104,19 @@ describe('looking directors up', () => {
   const fakeFetch = (paths) => async (url) => {
     const { pathname } = new URL(url)
     paths.push(pathname)
-    if (pathname === '/3/movie/13/credits') return { ok: false, status: 500 }
-    return { ok: true, json: async () => (pathname.endsWith('/credits') ? { crew } : { results: [] }) }
+    if (pathname === '/3/movie/13') return { ok: false, status: 500 }
+    return { ok: true, json: async () => (pathname.startsWith('/3/movie/') ? { credits: { crew } } : { results: [] }) }
   }
 
   it('answers an id with the directors, photos only from the image host, and after any waiting search', async () => {
     const paths = []
     const find = createFilmFinder({ apiKey: 'fake', fetch: fakeFetch(paths), maxOpen: 1 })
-    const first = find.directors(1)
-    const second = find.directors(2)
+    const first = find.details(1)
+    const second = find.details(2)
     const film = find({ title: 'Nothing', year: null })
-    expect(await first).toEqual({ directors: [ada, { id: 2, name: 'Bo', photo: null }] })
+    expect(await first).toMatchObject({ directors: [ada, { id: 2, name: 'Bo', photo: null }] })
     await Promise.all([second, film])
-    expect(paths).toEqual(['/3/movie/1/credits', '/3/search/movie', '/3/movie/2/credits'])
+    expect(paths).toEqual(['/3/movie/1', '/3/search/movie', '/3/movie/2'])
   })
 
   it('goes through /api/posters, sending only ids, and reports a failure as null', async () => {
@@ -126,11 +127,11 @@ describe('looking directors up', () => {
       return POST(new Request(`http://localhost${path}`, options))
     }
     const found = {}
-    await fetchDirectors([credit('A'), credit('B')], { [key('A')]: { id: 12 }, [key('B')]: { id: 13 } },
+    await fetchDetails([credit('A'), credit('B')], { [key('A')]: { id: 12 }, [key('B')]: { id: 13 } },
       { fetch, pause: 1, onFound: (more) => Object.assign(found, more) })
     expect(bodies[0]).toEqual([{ id: 12 }, { id: 13 }])
     expect(bodies.flat().every((item) => Object.keys(item).join() === 'id')).toBe(true)
-    expect(found[key('A')]).toHaveLength(2)
+    expect(found[key('A')].directors).toHaveLength(2)
     expect(found[key('B')]).toBeNull()
   })
 
@@ -154,12 +155,12 @@ describe('saved directors', () => {
     vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) })
     const film = { poster: null, genres: [], language: 'en', average: 7, votes: 9, id: 12 }
     saveFilms({ 'a|2000': film, 'b|2000': film }, 1000)
-    saveDirectors({ 'a|2000': [ada], 'b|2000': null, 'gone|2000': [bo] }, 5000)
-    expect(loadFilms(6000)).toEqual({ 'a|2000': { ...film, directors: [ada] }, 'b|2000': film })
-    expect(JSON.parse(store.get('letterboxd-wrapped-films'))).toMatchObject({ version: 4 })
+    saveDetails({ 'a|2000': { directors: [ada] }, 'b|2000': null, 'gone|2000': { directors: [bo] } }, 5000)
+    expect(loadFilms(6000)).toEqual({ 'a|2000': { ...film, directors: [ada], runtime: null, cast: [], countries: [] }, 'b|2000': film })
+    expect(JSON.parse(store.get('letterboxd-wrapped-films'))).toMatchObject({ version: 5 })
     expect(JSON.parse(store.get('letterboxd-wrapped-films')).films['a|2000'][0]).toBe(1000)
 
-    saveDirectors({ 'b|2000': [{ ...bo, photo: 'https://evil.test/a.jpg' }] }, 5000)
+    saveDetails({ 'b|2000': { directors: [{ ...bo, photo: 'https://evil.test/a.jpg' }] } }, 5000)
     expect(Object.keys(loadFilms(6000))).toEqual(['a|2000'])
   })
 })

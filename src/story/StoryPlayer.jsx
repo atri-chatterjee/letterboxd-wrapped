@@ -6,6 +6,8 @@ import { loadAsked, saveAsked } from '../data/savedGuess.js'
 import { chooseGuess, getGuess, stillHolds } from './guess.js'
 import { getPeep } from './peeps.js'
 import Countdown from './Countdown.jsx'
+import { getTease } from './cardText.js'
+import Reveal from './Reveal.jsx'
 import IconButton from './IconButton.jsx'
 import { FADE_PACE, PACE, SLOW } from './pace.js'
 import { DESIGNS } from './designs/index.js'
@@ -55,6 +57,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
     if (peep) preload(peep, () => {})
   }, [peep])
   const reducedMotion = useReducedMotion()
+  const teased = useRef(new Set()) // the slides whose teaser has had its turn this play
   // Closing goes to the summary. The films are settled in the same update, so its place among the cards is known.
   const close = (finish) => {
     onSettle()
@@ -124,6 +127,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
       onRestart={() => {
         // A new play: nothing is reached or seen yet, and the next question takes its turn.
         seen.current.clear()
+        teased.current.clear()
         reached.current = { cards: [], count: 0 }
         setOpened(null)
         setLast(loadAsked())
@@ -134,6 +138,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
     />
   )
   const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
+  const tease = Design && stats ? getTease(card.id, stats) : null
+  const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} guess={opened?.guess} finished={finished} />
 
   return (
     <div
@@ -142,8 +148,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
       data-swipe={phone || undefined}
       data-card={card?.id}
       style={timing}
-      // A missed tap on a poster must not turn the page, so the guess slide has no click areas.
-      onClick={phone || card?.id === 'guess' ? undefined : onClick}
+      // A missed tap on a poster or a ticket must not turn the page, so those slides have no click areas.
+      onClick={phone || card?.id === 'guess' || card?.id === 'tickets' ? undefined : onClick}
       onContextMenu={(event) => {
         if (event.target.tagName !== 'IMG' || !isLast) event.preventDefault() // the summary can be saved this way too
       }}
@@ -174,10 +180,13 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
             animate="here"
             exit="gone"
             // Its animations wait until it has arrived.
+            data-back={stepped < 0 || undefined} // what was seen before is already in place
             data-settling={slide && arrived !== run ? '' : undefined}
             onAnimationComplete={(name) => { if (name === 'here') setArrived(run) }}
           >
-            {counting ? <Countdown onDone={begin} /> : Design && <Design stats={stats ?? { year }} image={image} actions={actions} guess={opened?.guess} />}
+            {counting ? <Countdown onDone={begin} /> : Design && (tease
+              ? <Reveal id={card.id} line={tease} seen={teased.current} still={reducedMotion}>{draw}</Reveal>
+              : draw())}
           </motion.section>
         </AnimatePresence>
       </main>

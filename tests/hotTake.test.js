@@ -38,7 +38,7 @@ describe('the hottest take card', () => {
 
   it('comes between the ratings and the top films', () => {
     const cards = ids({ ...withPosters(stats, { 'a|2020': found(5) }), topReleases: stats.rankedFilms })
-    expect(cards.filter((id) => id !== 'guess').slice(cards.indexOf('ratings'), cards.indexOf('ratings') + 3)).toEqual(['ratings', 'hot-take', 'top-films'])
+    expect(cards.filter((id) => id !== 'guess').slice(cards.indexOf('ratings'), cards.indexOf('ratings') + 3)).toEqual(['ratings', 'hot-take', 'tickets'])
   })
   it('is left out without a lookup, or when nothing qualifies', () => {
     expect(ids(stats)).not.toContain('hot-take')

@@ -1,6 +1,7 @@
 import { button, expect, test } from './helpers.js'
 
-const EXPORT = 'https://letterboxd.com/data/export/'
+const DOWNLOAD = 'https://letterboxd.com/data/export/' // for computers
+const SETTINGS = 'https://letterboxd.com/settings/data/' // for phones and tablets
 const link = (page, name) => page.getByRole('link', { name, exact: true })
 const box = async (locator) => locator.boundingBox()
 
@@ -10,31 +11,47 @@ test.beforeEach(async ({ page, context }) => {
   await page.goto('/')
 })
 
-async function opensExport(page, context, control) {
+async function opensExport(page, context, control, url) {
   const opened = context.waitForEvent('page')
   await control.click()
   const tab = await opened
-  await expect(tab).toHaveURL(EXPORT)
+  await expect(tab).toHaveURL(url)
   expect(await tab.evaluate(() => window.opener)).toBeNull()
   await tab.close()
   await expect(page).toHaveURL('/')
 }
 
-test('"Get my data" opens the export, and "Import" takes its place', async ({ page, context }) => {
+test('"Get my data" opens the export, and "Import" takes its place', async ({ page, context, isMobile }) => {
+  const url = isMobile ? SETTINGS : DOWNLOAD
+  const hint = page.getByText('On Letterboxd, tap “Export your data”.')
+  await expect(hint).toBeHidden()
   await expect(button(page, 'Import')).toHaveCount(0)
   const before = await box(link(page, 'Get my data'))
-  await opensExport(page, context, link(page, 'Get my data'))
+  await opensExport(page, context, link(page, 'Get my data'), url)
   await expect(button(page, 'Import')).toBeFocused()
+  await expect(hint).toBeVisible({ visible: isMobile })
   expect(await box(button(page, 'Import'))).toEqual(before)
   await page.reload()
   await expect(button(page, 'Import')).toBeVisible()
-  await opensExport(page, context, link(page, 'Get my data again'))
+  await expect(hint).toBeVisible({ visible: isMobile })
+  await opensExport(page, context, link(page, 'Get my data again'), url)
+})
+
+test('an iPad that says it is a Mac gets the settings page', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15' })
+    Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 })
+  })
+  await page.reload()
+  await opensExport(page, context, link(page, 'Get my data'), SETTINGS)
+  await expect(page.getByText('On Letterboxd, tap “Export your data”.')).toBeVisible()
 })
 
 test('"I already have my data" goes to "Import" by keyboard', async ({ page }) => {
   await button(page, 'I already have my data').focus()
   await page.keyboard.press('Enter')
   await expect(button(page, 'Import')).toBeFocused()
+  await expect(page.getByText('On Letterboxd, tap “Export your data”.')).toBeHidden()
 })
 
 test('a wrong file dropped on the first step leaves "Import" with the reason', async ({ page }) => {

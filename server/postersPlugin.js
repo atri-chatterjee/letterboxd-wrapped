@@ -6,7 +6,7 @@ const MAX_BODY = 20_000
 const MAX_ID = 1_000_000_000 // far above TMDB's ids, which are in the millions
 const WORK_MS = 50_000 // then what is found is answered, ahead of Vercel's limit of 60 s (vercel.json)
 
-/** { id }, TMDB's, asks for a film's directors. */
+/** { id }, TMDB's, asks for a film's directors, cast, running time and countries. */
 const isId = (film) => film?.title === undefined && Number.isSafeInteger(film?.id) && film.id > 0 && film.id <= MAX_ID
 
 const isFilm = (film) =>
@@ -33,7 +33,7 @@ async function readFilms(body) {
 
 /**
  * Answers POST [{ title, year }] per film with { poster, genres }, plus isShow for a TV show and the film's TMDB id,
- * or null if its lookup failed. An item { id } is answered with { directors }.
+ * or null if its lookup failed. An item { id } is answered with { directors, runtime, cast, countries }.
  * If every lookup failed the status is 502, so the app knows not to send the rest. After `workMs` the answer is
  * sent as it stands, marked `partial`, with null for each film still being looked up. Resolves to
  * { status, body, partial }, or to null once `signal` aborts because the page has gone: its lookups are dropped.
@@ -52,7 +52,7 @@ async function answerPosters({ method, type, body, signal }, { findFilm, warn, w
   stopped.catch(() => {})
   // Another page may still want a lookup this one gives up on, so each is raced against the clock.
   const results = await Promise.allSettled(films.map((film) => Promise.race([
-    isId(film) ? findFilm.directors(film.id, stop) : findFilm({ title: film.title, year: film.year }, stop),
+    isId(film) ? findFilm.details(film.id, stop) : findFilm({ title: film.title, year: film.year }, stop),
     stopped,
   ])))
   if (signal.aborted) return null
