@@ -58,11 +58,17 @@ test('a real tap opens the tickets, and a real swipe across them only moves on',
   }
   const pack = page.getByRole('button', { name: /^Tear open/ })
   await expect(pack).toBeVisible()
-  await move(330, 330)
+  // A sideways swipe is not a tap.
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: 300 }] })
+  for (let x = 90; x <= 300; x += 30) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 300 }] })
+  await touch('touchEnd')
+  await page.waitForTimeout(400)
+  await expect(page.locator('.ticket')).toHaveCount(0)
+  await move(330, 330) // no movement: a tap, on bare background
   await expect(page.locator('.ticket')).toHaveCount(5)
   await onCard(page, 'tickets')
   await page.waitForTimeout(1200) // the pack is gone
-  await move(420, 180) // starting on a ticket
+  await move(420, 180) // a swipe over the face down tickets only goes on
   await onCard(page, 'top-films')
   await move(180, 520)
   await onCard(page, 'tickets')

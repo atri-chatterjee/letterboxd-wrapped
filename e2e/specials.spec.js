@@ -100,7 +100,11 @@ async function goBack(page, id) {
 
 const tearAndTurn = async (page) => {
   await page.getByRole('button', { name: /^Tear open/ }).click()
-  for (const rank of [5, 4, 3, 2, 1]) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  for (const rank of [5, 4, 3, 2, 1]) {
+    await page.waitForTimeout(900) // a tap while the pack or a ticket is still moving is ignored
+    await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  }
 }
 
 const ticketTitles = (page) => page.locator('.ticket').evaluateAll((all) =>

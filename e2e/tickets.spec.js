@@ -29,16 +29,40 @@ const fits = (page) => page.evaluate(() => {
 const showing = (page) => page.locator('.ticket').evaluateAll((tickets) =>
   tickets.filter((ticket) => ticket.querySelector('.ticket-up').getBoundingClientRect().width > 0).map((ticket) => Number(ticket.dataset.rank)))
 
-/** Turns a ticket and holds the turn at moments along the way: never may both sides show. */
+/** A tap on bare background, at the left edge. */
+const tap = (page) => page.mouse.click(12, page.viewportSize().height / 2)
+
+/** Tears the pack open with a tap, and waits long enough that the next one counts. */
+async function tear(page, count = 5) {
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  await tap(page)
+  await expect(page.locator('.ticket')).toHaveCount(count)
+  await page.waitForTimeout(900)
+}
+
+const turned = (page) => page.locator('.ticket[data-turned]')
+
+/** One tap for each ticket from `from` down to `to`, checking each turns just that one. */
+async function turn(page, from, to, count = 5) {
+  for (let rank = from; rank >= to; rank--) {
+    await tap(page)
+    await expect(turned(page)).toHaveCount(count - rank + 1)
+    if (rank > 1) await page.waitForTimeout(450)
+  }
+}
+
+const next = (page) => page.getByRole('button', { name: /^Next/ })
+
+/** Turns number 5 and holds its turn at moments along the way: never may both sides show. */
 async function midFlip(page, ticket, size) {
   // Clicked and held in one go, so a slow machine can't finish the turn first.
   await ticket.evaluate(async (button) => {
     button.click()
-    await Promise.resolve()
+    await new Promise((done) => setTimeout(done))
     button.turns = [...button.querySelectorAll('.ticket-face')].flatMap((face) => face.getAnimations())
     button.turns.forEach((turn) => turn.pause())
   })
-  const at = (time) => page.locator('.ticket[data-turned]').evaluate((button, time) => {
+  const at = (time) => ticket.evaluate((button, time) => {
     button.turns.forEach((turn) => { turn.currentTime = time })
     return [...button.querySelectorAll('.ticket-face')].map((face) => face.getBoundingClientRect().width > 1)
   }, time)
@@ -46,24 +70,33 @@ async function midFlip(page, ticket, size) {
     expect(await at(time), `at ${time} ms`).toEqual([down, up])
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/flip${time}-${size}.png` })
   }
-  await page.locator('.ticket[data-turned]').evaluate((button) => button.turns.forEach((turn) => turn.finish()))
+  await ticket.evaluate((button) => button.turns.forEach((turn) => turn.finish()))
 }
 
 /** Holds every animation of the slide at one moment. */
 const hold = (page, time) => page.evaluate((time) => document.querySelector('.ticket-table').getAnimations({ subtree: true })
   .forEach((animation) => { animation.pause(); animation.currentTime = time }), time)
 
-/**
- * Turns number 1 and holds the burst at moments along the way: the stubs stay behind the ticket, take no
- * taps and make nothing scroll. Then lets it finish, and it leaves nothing behind.
- */
-async function midBurst(page, ticket, size) {
-  // Clicked and held in one go, so a slow machine can't finish the burst first.
-  await ticket.evaluate(async (button) => {
-    button.click()
-    await new Promise((done) => setTimeout(done))
-    document.querySelector('.ticket-table').getAnimations({ subtree: true }).forEach((animation) => animation.pause())
+/** Taps, and holds the slide the moment number 1's stubs appear, both in the page, so a slow machine can't finish the burst first. */
+const catchBurst = (page) => page.evaluate(() => new Promise((done) => {
+  const watch = new MutationObserver(() => {
+    if (!document.querySelector('.ticket-stub')) return
+    watch.disconnect()
+    requestAnimationFrame(() => {
+      document.querySelector('.ticket-table').getAnimations({ subtree: true }).forEach((animation) => animation.pause())
+      done()
+    })
   })
+  watch.observe(document.querySelector('.ticket-table'), { subtree: true, childList: true })
+  document.querySelector('.card-tickets').click()
+}))
+
+/**
+ * Holds number 1's burst at moments along the way, once the tickets are turning: the stubs stay behind the
+ * ticket, take no taps and make nothing scroll. Then lets it finish, and it leaves nothing behind.
+ */
+async function midBurst(page, size) {
+  await catchBurst(page) // turns number 1
   await expect(page.locator('.ticket-stub')).toHaveCount(34)
   for (const time of [400, 1100, 1600, 2000]) {
     await hold(page, time)
@@ -114,39 +147,140 @@ for (const [size, viewport] of [['1440', { width: 1440, height: 900 }], ['390', 
     await expect(page.getByText('Five films stayed with you.')).toBeVisible()
     const pack = page.getByRole('button', { name: 'Tear open your top five' })
     await expect(pack).toBeVisible()
-    await expect(page.locator('.ticket-tip')).toHaveText('Tap to tear it open')
+    await expect(page.locator('.ticket-tip')).toHaveText('Tap anywhere to open')
     await shot(page, 'pack', size)
-    if (!isMobile) {
-      await page.mouse.click(viewport.width - 30, viewport.height / 2) // a miss
-      await page.mouse.click(30, viewport.height / 2)
-      await onCard(page, 'tickets')
-    }
-    await pack.click()
-    await expect(page.locator('.ticket')).toHaveCount(5)
-    await expect(page.locator('.ticket-tip')).toHaveText('Tap the next ticket')
+    await tear(page)
+    await expect(page.locator('.ticket-tip')).toHaveText('Tap anywhere for the next one')
     expect(await showing(page)).toEqual([])
     expect(await fits(page)).toBe(true)
-    await page.waitForTimeout(600) // the pack is gone
     await shot(page, 'down', size)
-    await page.locator('.ticket[data-rank="1"]').click({ force: true }) // not its turn
-    expect(await showing(page)).toEqual([])
-    for (const rank of [5, 4, 3, 2, 1]) {
-      const down = page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` })
-      if (rank === 5) await midFlip(page, down, size)
-      else if (rank === 1) await midBurst(page, down, size)
-      else await down.click()
-      if (rank > 1) await expect(page.locator('.ticket-burst')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: new RegExp(`^Number ${rank}: \\S`) })).toBeVisible()
-      await page.waitForTimeout(700)
-      expect(await showing(page)).toEqual([1, 2, 3, 4, 5].filter((other) => other >= rank))
-      if (rank === 3) await shot(page, 'halfway', size)
-    }
+    await midFlip(page, page.locator('.ticket[data-rank="5"]'), size)
+    await page.waitForTimeout(500)
+    expect(await showing(page)).toEqual([5])
+    await turn(page, 4, 3)
+    await shot(page, 'halfway', size)
+    await turn(page, 2, 2)
+    await midBurst(page, size)
     await expect(page.locator('.ticket-tip')).toHaveText(/^\s*$/)
+    expect(await showing(page)).toEqual([1, 2, 3, 4, 5])
     expect(await fits(page)).toBe(true)
     await shot(page, 'finished', size)
     await onCard(page, 'tickets')
   })
 }
+
+for (const [where, x, y] of [['top left', 3, 90], ['top right', -3, 90], ['bottom left', 3, -90], ['bottom right', -3, -90], ['the middle of the pack', 0.5, 0.5]]) {
+  test(`a tap in ${where} tears, and five more open the five`, async ({ page }) => {
+    const cards = await expectedCards(await importZip(page))
+    await startMovie(page)
+    await goTo(page, cards, 'tickets')
+    await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+    const { width, height } = page.viewportSize()
+    const point = (n, size) => (n === 0.5 ? size / 2 : n < 0 ? size + n : n)
+    const press = () => page.mouse.click(point(x, width), point(y, height))
+    await press()
+    await expect(page.locator('.ticket')).toHaveCount(5)
+    await page.waitForTimeout(900)
+    for (let count = 1; count <= 5; count++) {
+      await press()
+      await expect(turned(page)).toHaveCount(count)
+      await page.waitForTimeout(450)
+    }
+    await onCard(page, 'tickets')
+  })
+}
+
+test('a double tap counts once, wherever it lands, and nothing turns by itself', async ({ page }) => {
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  await expect(next(page)).not.toHaveAttribute('aria-disabled') // the sealed pack can be passed by
+  const { width, height } = page.viewportSize()
+  await page.mouse.dblclick(width / 2, height / 2)
+  await page.waitForTimeout(1500)
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  await expect(turned(page)).toHaveCount(0)
+  await expect(next(page)).not.toHaveAttribute('aria-disabled')
+  const box = await page.locator('.ticket[data-rank="1"]').boundingBox() // not its turn
+  const onNumberOne = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await onNumberOne()
+  await onNumberOne()
+  await page.waitForTimeout(1500)
+  expect(await showing(page)).toEqual([5])
+  await onNumberOne()
+  await onCard(page, 'tickets')
+  await expect(turned(page)).toHaveCount(2)
+})
+
+/** Clicks the slide `taps` times, `gap` ms apart, on the page's own clock. */
+const rapid = (page, taps, gap) => page.evaluate(async ([taps, gap]) => {
+  for (let i = 0; i < taps; i++) {
+    document.querySelector('.card-tickets').click()
+    await new Promise((done) => setTimeout(done, gap))
+  }
+}, [taps, gap])
+
+test('taps 420 ms apart all count, and ones while a ticket turns do not', async ({ page }) => {
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  await tear(page)
+  await rapid(page, 2, 250)
+  await expect(turned(page)).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await rapid(page, 3, 420)
+  await expect(turned(page)).toHaveCount(4)
+})
+
+test('Next is off only while something moves', async ({ page }) => {
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  await tap(page)
+  await expect(next(page)).toHaveAttribute('aria-disabled', 'true') // tearing
+  await expect(next(page)).not.toHaveAttribute('aria-disabled')
+  for (let rank = 5; rank >= 1; rank--) {
+    await tap(page)
+    await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('ArrowRight')
+    await next(page).click({ force: true })
+    await onCard(page, 'tickets')
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 })
+    await expect(turned(page)).toHaveCount(6 - rank)
+  }
+})
+
+test('once all are open a click on a computer goes on, and the left third back', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones swipe')
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  await tear(page)
+  await turn(page, 5, 1)
+  await expect(page.locator('.ticket-burst')).toHaveCount(0, { timeout: 15_000 })
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true')
+  const first = await page.locator('.ticket[data-rank="1"]').boundingBox()
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2) // a click on a ticket goes on too
+  await onCard(page, 'top-films')
+  await button(page, 'Previous').click()
+  await onCard(page, 'tickets')
+  await expect(page.locator('.card')).toHaveCount(1)
+  await tap(page)
+  await onCard(page, cards[cards.findIndex((card) => card.id === 'tickets') - 1].id)
+})
+
+test('the bar, the arrows and X are not taps on the slide', async ({ page }) => {
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  await page.locator('.progress').click()
+  await expect(page.locator('.ticket')).toHaveCount(0)
+  await button(page, 'Previous').click()
+  await onCard(page, cards[cards.findIndex((card) => card.id === 'tickets') - 1].id)
+})
 
 test('Next always works, and coming back shows the finished slide', async ({ page }) => {
   const cards = await expectedCards(await importZip(page))
@@ -182,13 +316,11 @@ async function arrive(page) {
   await page.getByRole('button', { name: /^Tear open/ }).waitFor()
 }
 
-/** Tears the tickets open and turns all but number 1. */
+/** Tears the pack and turns all but number 1. */
 async function toNumberOne(page, count) {
   await arrive(page)
-  await page.getByRole('button', { name: /^Tear open/ }).click()
-  await expect(page.locator('.ticket')).toHaveCount(count)
-  for (let rank = count; rank > 1; rank--) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
-  return page.getByRole('button', { name: 'Number 1, face down. Turn it over' })
+  await tear(page, count)
+  await turn(page, count, 2, count)
 }
 
 for (const [count, without] of [[3, ['The Long Hallway', 'Paper Lanterns', 'Salt and Static', 'A Quiet Meridian']], [4, ['The Long Hallway', 'Salt and Static', 'A Quiet Meridian']]]) {
@@ -196,7 +328,8 @@ for (const [count, without] of [[3, ['The Long Hallway', 'Paper Lanterns', 'Salt
     await withoutPosters(page, without)
     await importZip(page)
     await startMovie(page)
-    await midBurst(page, await toNumberOne(page, count), `${count}tickets`)
+    await toNumberOne(page, count)
+    await midBurst(page, `${count}tickets`)
     await expect(page.locator('.ticket[data-turned]')).toHaveCount(count)
   })
 }
@@ -205,7 +338,8 @@ test('the burst plays again after Play again, and not on the way back', async ({
   await importZip(page)
   await startMovie(page)
   for (let play = 0; play < 2; play++) {
-    await (await toNumberOne(page, 5)).click()
+    await toNumberOne(page, 5)
+    await tap(page)
     await expect(page.locator('.ticket-stub')).toHaveCount(34)
     await button(page, 'Next').click() // in the middle of it
     await onCard(page, 'top-films')
@@ -258,12 +392,16 @@ for (const [width, height] of [[402, 874], [402, 700], [402, 620], [375, 553], [
       gaps.down = await room(page)
       // Number 1 keeps the first line, and all the others share the second.
       expect(await page.locator('.ticket').evaluateAll((tickets) => new Set(tickets.map((t) => Math.round(t.getBoundingClientRect().top))).size)).toBe(2)
+      await page.waitForTimeout(900)
       for (let rank = count; rank > 1; rank--) {
-        await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
-        gaps[`turning ${rank}`] = await room(page, 250)
+        await tap(page)
+        await expect(page.locator(`.ticket[data-rank="${rank}"][data-turned]`)).toHaveCount(1)
+        gaps[`turning ${rank}`] = await room(page, 200)
         await finishAll(page)
+        await page.waitForTimeout(450)
       }
-      await page.getByRole('button', { name: 'Number 1, face down. Turn it over' }).evaluate((button) => button.click())
+      await tap(page)
+      await page.locator('.ticket-stub').first().waitFor({ state: 'attached' })
       for (const time of [200, 500, 700, 950, 1600, 2000]) gaps[`burst ${time}`] = await room(page, time)
       for (const [moment, gap] of Object.entries(gaps)) expect(gap, moment).toBeGreaterThanOrEqual(8)
     })
@@ -275,9 +413,39 @@ test('the tickets can be done with the keyboard', async ({ page, isMobile }) => 
   const cards = await expectedCards(await importZip(page))
   await startMovie(page)
   await goTo(page, cards, 'tickets')
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  const [enter, space] = [() => page.keyboard.press('Enter'), () => page.keyboard.press(' ')]
+  // With nothing focused, each key does what a tap does.
+  await enter()
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  await page.waitForTimeout(1200) // the pack is gone
+  for (let count = 1; count <= 5; count++) {
+    await (count % 2 ? space : enter)()
+    await expect(turned(page)).toHaveCount(count)
+    await page.waitForTimeout(450)
+  }
+  await onCard(page, 'tickets')
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await space()
+  await onCard(page, 'top-films')
+})
+
+test('a focused pack and ticket take Enter and Space once each', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keys are for computers')
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
   await page.getByRole('button', { name: /^Tear open/ }).focus()
-  for (let i = 0; i < 6; i++) await page.keyboard.press('Enter')
-  await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
+  await page.keyboard.press(' ')
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  await page.waitForTimeout(900)
+  await expect(turned(page)).toHaveCount(0)
+  await page.locator('.ticket[data-rank="3"]').focus() // not its turn: number 5 turns
+  await page.keyboard.press('Enter')
+  await expect(turned(page)).toHaveCount(1)
+  await page.waitForTimeout(450)
+  await page.keyboard.press(' ')
+  await expect(turned(page)).toHaveCount(2)
   await onCard(page, 'tickets')
 })
 
@@ -297,8 +465,8 @@ test('reduced motion shows the answer at once', async ({ page }) => {
   await startMovie(page)
   await goTo(page, cards, 'tickets')
   await expect(page.locator('.tease')).toHaveCount(0)
-  await page.getByRole('button', { name: /^Tear open/ }).click()
-  for (const rank of [5, 4, 3, 2, 1]) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
-  await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
+  await tear(page)
+  await turn(page, 5, 1)
   await expect(page.locator('.ticket-burst')).toHaveCount(0)
+  await expect(next(page)).not.toHaveAttribute('aria-disabled')
 })

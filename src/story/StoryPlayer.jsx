@@ -12,6 +12,7 @@ import { withFive } from './tickets.js'
 import Reveal from './Reveal.jsx'
 import { useArrived } from './useArrived.js'
 import IconButton from './IconButton.jsx'
+import Replay from './Replay.jsx'
 import { FADE_PACE, PACE, SLOW } from './pace.js'
 import { DESIGNS } from './designs/index.js'
 import SummaryActions from './designs/SummaryActions.jsx'
@@ -93,8 +94,13 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
   // Set below, once it is known whether the card on screen has shown everything.
   const held = useRef(false)
   const isHeld = useCallback(() => held.current, [])
-  const { index, run, stepped, go, begin, restart, finish, onClick } =
-    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped, isHeld)
+  // The tickets take taps and keys from the whole screen until all are open (see Tickets).
+  const ticketTap = useRef(null)
+  const onTickets = useRef(false)
+  const pressTickets = useCallback(() => onTickets.current && (ticketTap.current?.() ?? true), [])
+  const [tickets, setTickets] = useState({}) // the `run` they are on, and whether they are `busy` or `midway`
+  const { index, run, stepped, go, begin, restart, finish, replay, onClick } =
+    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped, isHeld, pressTickets)
   useLayoutEffect(() => {
     reached.current = { cards, count: index + 1 }
     // The hours stay where they were first put past the films watched, or out, for the rest of this play.
@@ -180,10 +186,26 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
     Boolean(stats?.hoursComing) && stats.totalEntries >= 5 && navigator.onLine !== false
   const atOnce = stepped < 0 || counting || isLast || missed || (reducedMotion && !awaiting.current)
   const arrivedAll = useArrived(root, run, atOnce, awaiting)
-  held.current = !arrivedAll
+  const ticketsNow = tickets.run === run ? tickets : {}
+  const ready = arrivedAll && !ticketsNow.busy // a tearing pack or a turning ticket holds the story again
+  held.current = !ready
+  onTickets.current = card?.id === 'tickets'
+  // A button clicked with the mouse keeps the focus, and Enter or Space would press it again in place of
+  // opening the tickets. One reached with the keyboard keeps it.
+  useEffect(() => {
+    if (card?.id !== 'tickets') return
+    const focused = document.activeElement
+    if (focused?.matches('.story button:not(:focus-visible)')) focused.blur()
+  }, [card?.id])
+  const onTicketClick = (event) => {
+    if (event.target.closest('.story-top button, .story-bottom button, .progress')) return
+    if (event.detail > 0) event.target.closest('.pack, .ticket')?.blur() // the keys stay with the whole slide
+    if (!pressTickets() && !phone) onClick(event)
+  }
   const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
   const tease = Design && stats ? getTease(card.id, stats) : null
   const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} finished={finished} onShow={showFive}
+    tap={ticketTap} onState={(busy, midway) => setTickets({ run, busy, midway })}
     guess={opened?.guess} picked={opened?.picked} onPick={(picked) => setOpened((now) => ({ ...now, picked }))} />
 
   return (
@@ -193,8 +215,8 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
       data-swipe={phone || undefined}
       data-card={card?.id}
       style={timing}
-      // A missed tap on a poster or a ticket must not turn the page, so those slides have no click areas.
-      onClick={phone || card?.id === 'guess' || card?.id === 'tickets' ? undefined : onClick}
+      // A missed tap on a poster must not turn the page, so the guess slide has no click areas.
+      onClick={card?.id === 'tickets' ? onTicketClick : phone || card?.id === 'guess' ? undefined : onClick}
       onContextMenu={(event) => {
         if (event.target.tagName !== 'IMG' || !isLast) event.preventDefault() // the summary can be saved this way too
       }}
@@ -210,6 +232,8 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
         <div className="story-controls">
           {/* The summary has nowhere to close to. Hidden rather than removed, so nothing moves. */}
           <IconButton label="Close" edge="left" onClick={() => close(finish)} style={{ visibility: isLast ? 'hidden' : undefined }} />
+          <Replay show={ready && !ticketsNow.midway && Boolean(Design) && !counting && !isLast && !guessing && !reducedMotion}
+            onReplay={() => { teased.current.delete(card.id); replay() }} />
         </div>
       </header>
 
@@ -244,14 +268,14 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
           {!isLast && (
             <span className="swipe-next" data-hint={card?.id === 'opening' || undefined}>
               {card?.id === 'opening' && <span className="swipe-words" aria-hidden="true">Swipe up</span>}
-              <IconButton label="Next slide" onClick={() => press(1)} aria-disabled={!arrivedAll || undefined} />
+              <IconButton label="Next slide" onClick={() => press(1)} aria-disabled={!ready || undefined} />
             </span>
           )}
         </footer>
       ) : !isLast && ( // the last card brings its own buttons
         <footer className="bar story-bottom">
           <IconButton label="Previous" edge="left" className="step-button" onClick={() => go(-1)} disabled={index <= 0} />
-          <IconButton label="Next" edge="right" className={card?.id === 'opening' ? 'step-button nudge' : 'step-button'} onClick={() => go(1)} aria-disabled={!arrivedAll || undefined} />
+          <IconButton label="Next" edge="right" className={card?.id === 'opening' ? 'step-button nudge' : 'step-button'} onClick={() => go(1)} aria-disabled={!ready || undefined} />
         </footer>
       )}
     </div>

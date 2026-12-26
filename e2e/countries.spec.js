@@ -76,7 +76,7 @@ for (const count of [2, 3, 7, 20, 35]) {
     await open(page, count)
     await goTo(page, 'countries')
     await onCard(page, 'countries')
-    await expect(page.getByRole('heading', { name: `Your films came from ${count} countries` })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Your films came from ${count} different countries` })).toBeVisible()
     await expect(page.locator('.countries-row img')).toHaveCount(count)
     await expect(page.getByRole('img', { name: /^United States, France/ })).toBeVisible()
     const areas = await page.locator('.countries-row img').evaluateAll((flags) => flags.map((f) => f.width * f.height))
@@ -97,7 +97,7 @@ for (const count of [2, 3, 7, 20, 35]) {
     await onCard(page, 'countries')
     await expect(page.locator('.card[data-back]')).toHaveCount(1) // shown finished
     await expect(page.locator('.story-bottom [aria-disabled=true]')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: `Your films came from ${count} countries` })).toHaveCSS('opacity', '1')
+    await expect(page.getByRole('heading', { name: `Your films came from ${count} different countries` })).toHaveCSS('opacity', '1')
   })
 }
 

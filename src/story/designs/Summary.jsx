@@ -12,8 +12,11 @@ export default function Summary({ stats, image, actions }) {
       <h2 className="sr-only">{title}</h2>
       {image.status === 'failed' ? (
         <dl className="list">
-          {summary.facts.map(({ value, label }) => (
-            <div key={label}><dt>{value}</dt><dd>{label}</dd></div>
+          {summary.facts.map(({ value, spoken, label }) => (
+            <div key={label}>
+              <dt>{spoken ? <><span aria-hidden="true">{value}</span><span className="sr-only">{spoken}</span></> : value}</dt>
+              <dd>{label}</dd>
+            </div>
           ))}
         </dl>
       ) : (

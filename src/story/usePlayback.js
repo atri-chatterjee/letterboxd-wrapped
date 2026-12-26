@@ -26,10 +26,10 @@ export function movePosition(now, step, cardCount, skipped = null) {
 /**
  * Position in the story. Only the viewer moves it: a click or tap (the left third goes back), the arrow
  * keys, space, or Escape (calls onClose, which gets `finish`). `getSkipped` is asked at each move for the
- * cards to pass over. While `isHeld` says so, nothing goes forward, and an early press is not kept. `run`
- * changes on every move.
+ * cards to pass over. While `isHeld` says so, nothing goes forward, and an early press is not kept. A card
+ * that takes Space and Enter for itself says so by returning true from `onPress`. `run` changes on every move.
  */
-export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () => null, isHeld = () => false) {
+export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () => null, isHeld = () => false, onPress = () => false) {
   const [{ index, run, step: stepped = 0 }, setPosition] = useState({ index: startIndex, run: 0 })
 
   const go = useCallback(
@@ -47,6 +47,8 @@ export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () 
   const begin = useCallback(() => setPosition((now) => (now.index === COUNTDOWN ? { index: 0, run: now.run + 1 } : now)), [])
   const restart = useCallback(() => setPosition((now) => ({ index: 0, run: now.run + 1 })), [])
   const finish = useCallback(() => setPosition(jumpToLast), [])
+  /** The same card as a new run, so it arrives afresh, as on the way forward. */
+  const replay = useCallback(() => setPosition((now) => ({ index: now.index, run: now.run + 1 })), [])
 
   useEffect(() => {
     const onKey = (event) => {
@@ -55,18 +57,18 @@ export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () 
       if (event.key === 'ArrowRight') go(1)
       else if (event.key === 'ArrowLeft') go(-1)
       else if (event.key === 'Escape') onClose(finish)
-      else if (event.key === ' ' && !isControl(event.target)) {
-        event.preventDefault() // it would scroll
-        if (!event.repeat) go(1)
+      else if ((event.key === ' ' || event.key === 'Enter') && !isControl(event.target)) {
+        if (event.key === ' ') event.preventDefault() // it would scroll
+        if (!event.repeat && !onPress() && event.key === ' ') go(1)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, onClose, finish])
+  }, [go, onClose, finish, onPress])
 
   const onClick = (event) => {
     if (!isControl(event.target)) go(event.clientX < window.innerWidth * BACK_ZONE ? -1 : 1)
   }
 
-  return { index: Math.min(index, cardCount - 1), run, stepped, go, begin, restart, finish, onClick }
+  return { index: Math.min(index, cardCount - 1), run, stepped, go, begin, restart, finish, replay, onClick }
 }
