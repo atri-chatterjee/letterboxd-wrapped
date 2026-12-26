@@ -1,0 +1,31 @@
+/* The average rating and the hottest take: side by side, or one above the other on tall screens. */
+.take { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 34rem); align-content: center; gap: 5cqw; }
+.take[data-single='true'] { grid-template-columns: minmax(0, 46rem); justify-content: center; }
+.take > section { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto) minmax(0, 1fr) auto; justify-items: center; gap: 3cqh; text-align: center; }
+.take h2 { align-self: end; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; font: 400 min(3.8cqw, 8cqh, 3.5rem) / 1.15 var(--title-font); }
+.take h2[data-long='true'] { font-size: min(2.6cqw, 5.4cqh, 2.25rem); }
+.take .subtitle { font-size: clamp(0.875rem, 3cqh, 1.375rem); }
+.take-body { width: 100%; height: 100%; min-height: 0; container-type: size; display: grid; place-content: center; }
+.take .ratings { width: min(100cqw, 170cqh, 30rem); }
+.take .rating-columns { height: min(62cqh, 18rem); }
+.take-film { max-width: 100cqw; display: flex; align-items: center; gap: min(5cqw, 2rem); }
+.take-film .poster { flex: none; width: min(64cqh, 40cqw, 18rem); }
+.take dl { display: grid; gap: min(1.5rem, 8cqh); text-align: left; font-weight: 600; font-size: clamp(0.875rem, min(6cqh, 3.6cqw), 1.25rem); }
+.take dd { font-size: 1.8em; line-height: 1.2; letter-spacing: 0.04em; white-space: nowrap; color: var(--green); }
+.take dl > div + div { color: var(--dim); }
+.take dl > div + div dd { color: inherit; }
+
+@media (max-aspect-ratio: 1/1) {
+  .take { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4cqh; }
+  .take[data-single='true'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 32rem); }
+  .take > section { gap: 1.5cqh; }
+  .take h2 { -webkit-line-clamp: 3; font-size: min(8cqw, 4.6cqh); }
+  .take h2[data-long='true'] { font-size: min(5cqw, 2.8cqh); }
+  .take .subtitle { font-size: 0.875rem; }
+}
+
+/* Phones on their side */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .take > section { gap: 0.25rem; }
+  .take .subtitle { font-size: 0.8125rem; }
+}

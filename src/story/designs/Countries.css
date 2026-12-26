@@ -1,0 +1,5 @@
+.countries { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; width: 100%; height: 100%; min-height: 0; }
+.countries-title { font: 400 clamp(1.75rem, 7.5vmin, 3.5rem) / 1.1 var(--title-font); text-align: center; text-wrap: balance; }
+.countries-wall { flex: 1; align-self: stretch; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.countries-row { display: flex; justify-content: center; align-items: center; }
+.countries-row img { display: block; flex: none; box-shadow: 0 0 0 1px rgb(241 230 210 / 0.18), 0 5px 12px rgb(0 0 0 / 0.35); }

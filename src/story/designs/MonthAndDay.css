@@ -1,0 +1,39 @@
+/* The busiest month and the favorite day: side by side, or one above the other on tall screens. */
+.month-day { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 5cqw; }
+.month-day[data-single='true'] { grid-template-columns: minmax(0, 46rem); justify-content: center; }
+.month-day > section { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: 2cqh; text-align: center; }
+.month-day h2 { font: 400 min(4.6cqw, 10cqh) / 1.05 var(--title-font); text-wrap: balance; }
+.month-day .subtitle { font-size: clamp(0.875rem, 3cqh, 1.375rem); }
+.month-day .months { width: 100%; height: 100%; min-height: 0; }
+.month-day-body { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; }
+.month-day .seating { --seat: min(2rem, 5cqh, 34cqw / var(--most)); }
+.month-day .seat-row { min-height: min(2rem, 5cqh); font-size: min(0.9375rem, 4.5cqh); }
+.favorite-days { width: 100%; height: 100%; contain: size; display: grid; place-content: center; } /* never sized by its posters */
+.favorite-days > div { --line: calc(var(--per-line) * (var(--poster) + var(--gap)) - var(--gap)); display: grid; grid-template-columns: repeat(var(--across), var(--line)); gap: calc(var(--gap) + 1rem); }
+.favorite-days p { height: 22px; font-size: 0.875rem; font-weight: 600; }
+.favorite-days > div > div > div { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); margin-right: -1px; } /* 1px, or rounding could wrap a full line */
+.favorite-days .poster { width: var(--poster); background: none; }
+.favorite-days .poster > p { display: none; }
+
+/* Too many to tell the seats apart: each day is one bar. */
+.month-day .seating[data-crowded='true'] i { aspect-ratio: auto; height: min(0.75rem, 1.8cqh); }
+.month-day .seating[data-crowded='true'] i::before { margin: 0; border-radius: 0; }
+
+@media (max-aspect-ratio: 1/1) {
+  .month-day { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 3cqh; }
+  .month-day[data-single='true'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 32rem); align-content: center; }
+  .month-day > section { gap: 1cqh; }
+  .month-day h2 { font-size: min(9cqw, 5cqh); }
+  .month-day .subtitle { font-size: 0.875rem; }
+  .month-day .seating { --seat: min(1.25rem, 2.6cqh, (100cqw - 2 * var(--gutter) - 3.5rem) / var(--most)); gap: 1px; }
+  .month-day .seat-row { min-height: 3cqh; font-size: 0.75rem; }
+}
+
+/* Phones on their side */
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .month-day > section { gap: 0.25rem; }
+  .month-day .subtitle { font-size: 0.8125rem; }
+  .month-day .seating { gap: 1px; }
+  .month-day .seat-row { min-height: 5.5cqh; font-size: 0.75rem; }
+  .month-day .seating { --seat: min(5.5cqh, 34cqw / var(--most)); }
+}

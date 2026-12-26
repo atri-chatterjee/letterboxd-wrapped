@@ -1,9 +1,4 @@
 export const POSTER_GAP = 0.08 // between posters, as a share of a poster's width
-const LARGEST_OTHER = 0.6 // the other days' posters, next to the favorite's
-// Poster widths in pixels to aim for: below these, a larger size counts for more
-const GOOD_FAVORITE = 64
-const GOOD_OTHER = 12
-
 /**
  * Fits days into a box, `across` of them side by side: posters as large as they can be, with
  * a day going on to the next line if that helps. A day's name is beside its posters or, with
@@ -37,40 +32,16 @@ function fitDays(counts, width, height, across, onTop, label) {
 }
 
 function fitBest(counts, width, height, mostAcross, label) {
-  const fits = [false, true].flatMap((onTop) =>
-    Array.from({ length: Math.min(mostAcross, counts.length) }, (_, i) => fitDays(counts, width, height, i + 1, onTop, label)))
+  const onTop = counts.length > 1
+  const fits = Array.from({ length: Math.min(mostAcross, counts.length) }, (_, i) => fitDays(counts, width, height, i + 1, onTop, label))
   return fits.filter(Boolean).reduce((best, fit) => (best && best.poster >= fit.poster ? best : fit), null)
 }
 
-/** Days without any posters: only their names, in as few rows as fit. */
-function fitNames(count, width, label) {
-  const across = Math.max(1, Math.min(3, count, Math.floor((width + 2 * label.gap) / (label.width + 2 * label.gap))))
-  const rows = Math.ceil(count / across)
-  return { fit: { across, onTop: false, perLine: 1, poster: 0 }, height: rows * label.height + (rows - 1) * label.gap }
-}
-
 /**
- * Lays out a week: the favorite day, or two, in large posters, and the others smaller below.
- * Takes the number of posters of each day and the size in pixels of the box and of a day's
- * name ({ width, height, gap }). The gap is between rows of days: columns get twice as much, and
- * the favorite day one and a half times, as in designs.css. Returns { favorite, others }, each { across, onTop, perLine, poster }:
- * the days side by side, whether names go above, the posters per line and a poster's width.
- * Returns null if the favorite day has no posters, or if there is no room.
+ * Lays out the favorite day, or the two that tie, from the number of posters of each and the size in
+ * pixels of the box and of a day's name ({ height, gap, width: 0 }). Names go above, and only with two days.
+ * Returns { across, onTop, perLine, poster }, or null if there are no posters or there is no room.
  */
-export function getWeek(favorites, others, width, height, label) {
-  if (others.every((count) => count === 0)) {
-    const names = fitNames(others.length, width, label)
-    const favorite = fitBest(favorites, width, height - names.height - 1.5 * label.gap, 2, label)
-    return favorite && { favorite, others: names.fit }
-  }
-  let best = null
-  for (let share = 0.3; share < 0.85; share += 0.025) {
-    const favorite = fitBest(favorites, width, height * share - 1.5 * label.gap, 2, label)
-    const rest = fitBest(others, width, height * (1 - share), 3, label)
-    if (!favorite || !rest) continue
-    rest.poster = Math.min(rest.poster, favorite.poster * LARGEST_OTHER)
-    const score = favorite.poster * rest.poster * Math.min(1, favorite.poster / GOOD_FAVORITE) * Math.min(1, rest.poster / GOOD_OTHER)
-    if (score > (best?.score ?? 0)) best = { favorite, others: rest, score }
-  }
-  return best && { favorite: best.favorite, others: best.others }
+export function getDays(counts, width, height, label) {
+  return counts.some((count) => count > 0) ? fitBest(counts, width, height, 2, label) : null
 }

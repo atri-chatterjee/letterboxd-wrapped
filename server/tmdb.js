@@ -1,5 +1,7 @@
 import { filmKey } from '../src/data/parseDiary.js'
 import { genreNames } from './genres.js'
+import { isSpecial } from './specials.js'
+import { countryOf } from './country.js'
 
 const API_URL = 'https://api.themoviedb.org/3'
 const IMAGE_URL = 'https://image.tmdb.org/t/p/w342'
@@ -11,7 +13,9 @@ const ATTEMPTS = 5 // for a request TMDB answers with 429
 const BACKOFF_MS = 500 // the first wait when it names none; each one after is twice as long
 const LONGEST_BACKOFF_MS = 8000
 const TIMEOUT_MS = 8000
-// Answers kept in memory. A film is one, its directors another: room for some 25 people with 1,000 films each.
+const MAIN_CAST = 5 // people kept from the top of a film's cast
+const MOST_COUNTRIES = 10
+// Answers kept in memory. A film is one, its details another: room for some 25 people with 1,000 films each.
 const MAX_SAVED = 50_000
 const KNOWN_VOTES = 50 // a film with a poster and this many votes is taken without looking further
 const FAMOUS_VOTES = 100 // what a namesake needs to beat one with the right year, or a show one with its name
@@ -145,8 +149,12 @@ function matched(movie, year) {
  *
  * Past `maxSaved` answers the oldest are dropped. A lookup still running never is.
  *
- * findFilm.directors(id, signal) resolves to { directors: [{ id, name, photo }] } for that id, photo being
- * an image URL or null. These requests wait while any film is waiting to be searched.
+ * findFilm.details(id, signal) resolves to { directors, runtime, cast, countries } for that id, in one request,
+ * plus `special: true` for a comedy or TV special (see specials.js) and `country`, the one code it counts for on the
+ * countries slide (see country.js).
+ * `directors` and `cast` are [{ id, name, photo }], photo being an image URL or null; `cast` is the first five,
+ * in TMDB's billing order. `runtime` is in minutes, or null. `countries` are two-letter codes of where it was
+ * made. These requests wait while any film is waiting to be searched.
  */
 export function createFilmFinder({ apiKey, fetch = globalThis.fetch, perSecond = PER_SECOND, maxOpen = MAX_OPEN, maxSaved = MAX_SAVED }) {
   const limit = createLimiter({ perSecond, maxOpen })
@@ -220,12 +228,23 @@ export function createFilmFinder({ apiKey, fetch = globalThis.fetch, perSecond =
     return (await findEpisode({ title, year }, turn)) ?? pickDetails(inYear[0])
   }
 
-  async function lookUpDirectors(id, turn) {
-    const { crew = [] } = await get(`movie/${id}/credits`, {}, { ...turn, low: true })
-    const directors = crew.filter((person) => person.job === 'Director' && Number.isInteger(person.id) && person.name)
+  /** Each person once, as { id, name, photo }. */
+  const people = (list) => [...new Map(list.filter((person) => Number.isInteger(person.id) && person.name).map((person) =>
+    [person.id, { id: person.id, name: person.name, photo: imageUrl(PHOTO_URL, person.profile_path) }])).values()]
+
+  async function lookUpDetails(id, turn) {
+    // One request: the film, with its credits, keywords and release dates added to the answer.
+    const movie = await get(`movie/${id}`, { append_to_response: 'credits,keywords,release_dates' }, { ...turn, low: true })
+    const { crew = [], cast = [] } = movie.credits ?? {}
+    const countries = (movie.production_countries ?? []).map((country) => country.iso_3166_1)
+    const country = countryOf(movie)
     return {
-      directors: [...new Map(directors.map((person) => [person.id, person])).values()]
-        .map((person) => ({ id: person.id, name: person.name, photo: imageUrl(PHOTO_URL, person.profile_path) })),
+      directors: people(crew.filter((person) => person.job === 'Director')),
+      runtime: Number.isInteger(movie.runtime) && movie.runtime > 0 ? movie.runtime : null, // TMDB says 0 for unknown
+      cast: people(cast.toSorted((a, b) => a.order - b.order)).slice(0, MAIN_CAST),
+      countries: countries.filter((code) => /^[A-Z]{2}$/.test(code)).slice(0, MOST_COUNTRIES),
+      ...(isSpecial(movie) && { special: true }),
+      ...(country && { country }),
     }
   }
 
@@ -265,6 +284,6 @@ export function createFilmFinder({ apiKey, fetch = globalThis.fetch, perSecond =
 
   const findFilm = (film, signal) => shared(filmKey(film.title, film.year), (turn) => lookUp(film, turn), signal)
   // A film's key always has a "|", so these can't meet one.
-  findFilm.directors = (id, signal) => shared(`directors of ${id}`, (turn) => lookUpDirectors(id, turn), signal)
+  findFilm.details = (id, signal) => shared(`details of ${id}`, (turn) => lookUpDetails(id, turn), signal)
   return findFilm
 }

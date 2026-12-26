@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { withPosters } from '../src/data/posters.js'
-import { getHotTakeLine, pickHotTake } from '../src/stats/hotTake.js'
+import { pickHotTake } from '../src/stats/hotTake.js'
 import { getStats } from '../src/stats/getStats.js'
 import { getCardText } from '../src/story/cardText.js'
 import { getCards } from '../src/story/cards.js'
-import { getStars } from '../src/story/designs/HotTake.jsx'
+import { getStars } from '../src/story/designs/RatingsAndTake.jsx'
 import { diary } from './helpers.js'
 
 const film = (title, rating) => ({ title, year: 2020, rating })
@@ -31,30 +31,33 @@ describe('pickHotTake', () => {
   })
 })
 
-describe('the hottest take card', () => {
+describe('the rating and hottest take card', () => {
   const stats = getStats(diary(['A', 'B', 'C'].map((title, i) => [`2026-0${i + 1}-01`, title, '2020', '5'])), 2026)
   const ids = (value) => getCards(value).map(({ id }) => id)
   const found = (average) => ({ poster: 'p.jpg', genres: [], average, votes: 500 })
+  const take = (value) => getCardText('ratings', value).take
 
-  it('comes between the ratings and the top films', () => {
-    const cards = ids({ ...withPosters(stats, { 'a|2020': found(5) }), topReleases: stats.rankedFilms })
-    expect(cards.filter((id) => id !== 'guess').slice(cards.indexOf('ratings'), cards.indexOf('ratings') + 3)).toEqual(['ratings', 'hot-take', 'top-films'])
+  it('comes once, between the streak and the tickets', () => {
+    const cards = ids({ ...withPosters(stats, { 'a|2020': found(5) }), topReleases: stats.rankedFilms }).filter((id) => id !== 'guess')
+    expect(cards.filter((id) => id === 'ratings')).toHaveLength(1)
+    expect(cards[cards.indexOf('ratings') + 1]).toBe('tickets')
+    expect(cards).not.toContain('hot-take')
   })
-  it('is left out without a lookup, or when nothing qualifies', () => {
-    expect(ids(stats)).not.toContain('hot-take')
+  it('has the average alone without a lookup, or when nothing qualifies', () => {
     const all = Object.fromEntries(['a', 'b', 'c'].map((title) => [`${title}|2020`, found(9.6)]))
-    expect(ids(withPosters(stats, all))).not.toContain('hot-take')
+    for (const value of [stats, withPosters(stats, {}), withPosters(stats, all)]) {
+      expect(ids(value)).toContain('ratings')
+      expect(take(value) ?? null).toBeNull()
+    }
   })
-  it('keeps its place while films are being looked up', () => {
-    expect(ids(withPosters(stats, {}))).toContain('hot-take')
+  it('shows with a single rating, and not at all with none', () => {
+    const of = (rating) => getStats(diary([['2026-01-01', 'A', '2020', rating]]), 2026)
+    expect(ids(of('4'))).toContain('ratings')
+    expect(ids(of(''))).not.toContain('ratings')
   })
   it('has words and stars', () => {
-    const text = getCardText('hot-take', withPosters(stats, { 'a|2020': found(5) }))
-    expect(text).toMatchObject({ title: 'Your hottest take', film: { title: 'A' }, subtitle: 'You loved it. Most people did not.' })
+    const value = withPosters(stats, { 'a|2020': found(5) })
+    expect(getCardText('ratings', value)).toMatchObject({ title: '5 stars', subtitle: 'Your average rating.', take: { title: 'A', subtitle: 'Your hottest take.' } })
     expect([getStars(5), getStars(2.5), getStars(0.5)]).toEqual(['★★★★★', '★★½', '½'])
-  })
-  it('words the line by direction and size of the gap', () => {
-    const lines = [[5, 2.5], [3.5, 1.5], [4, 3], [1, 4], [0.5, 2.5], [2.5, 3.5]].map(([rating, everyone]) => getHotTakeLine({ rating, everyone }))
-    expect(new Set(lines).size).toBe(6)
   })
 })

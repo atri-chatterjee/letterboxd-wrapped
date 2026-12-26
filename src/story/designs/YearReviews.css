@@ -17,8 +17,8 @@
 .year-reviews-entry .poster { flex: none; width: min(22cqw, 15cqh); }
 .year-reviews-entry .year-reviews-words { flex: 0 1 auto; min-width: 0; }
 /* Until the posters are ready. Animations start when this is lifted. */
-.year-reviews.is-waiting :is(.year-reviews-pair, .year-reviews-single) { visibility: hidden; }
-.year-reviews.is-waiting :is(.year-reviews-pair, .year-reviews-single) * { animation: none; }
+.year-reviews.is-waiting :is(.year-reviews-total, .year-reviews-pair, .year-reviews-single) { visibility: hidden; }
+.year-reviews.is-waiting :is(.year-reviews-total, .year-reviews-pair, .year-reviews-single) * { animation: none; }
 /* The entry fades the poster in; the picture's own fade could set one poster behind the other. */
 .year-reviews .poster img { transition: none; }
 .year-reviews-word { animation: cut-in calc(0.3s * var(--slow)) ease-out var(--at) both; }

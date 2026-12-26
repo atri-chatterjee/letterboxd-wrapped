@@ -1,0 +1,83 @@
+/* The top films as cinema tickets. --w is a ticket's width; everything on a ticket is sized from it. */
+.tickets { position: relative; width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
+/* A grid, not wrapping lines: the width is measured in whole pixels, so tickets sized to fill it can be a
+   fraction too wide, and one would drop to a line of its own, over the words under them. */
+.ticket-table { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--others), auto); justify-content: center; justify-items: center; align-items: center; gap: 10px; width: 100%; }
+.ticket-table[data-row='true'] { display: flex; flex-direction: row-reverse; }
+/* Tall: number 1 has the first line to itself. */
+.ticket-table[data-row='false'] li:first-child { grid-column: 1 / -1; display: grid; justify-items: center; }
+.ticket-table li > .ticket { width: var(--w); height: calc(var(--w) * 1.6); }
+.ticket { position: relative; display: block; padding: 0; color: #1c1512; --paper: #d9574f; } /* the faded red of an admission ticket */
+.ticket[aria-disabled='true'] { cursor: default; }
+.ticket-face { position: absolute; inset: 0; display: block; background: var(--paper); transition: scale 0.25s ease-in; }
+/* The stub: a torn-off line with a bite out of each side. */
+.ticket-face::after { content: ''; position: absolute; inset: auto 0 calc(var(--w) * 0.22); border-top: max(1px, calc(var(--w) * 0.012)) dashed var(--light); }
+.ticket-face { -webkit-mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; }
+.ticket-down b { position: absolute; inset: 0 0 calc(var(--w) * 0.22); display: grid; place-items: center; font: 400 calc(var(--w) * 0.5) / 1 var(--title-font); }
+.ticket-up { scale: 0 1; }
+.ticket-up .poster { position: absolute; top: calc(var(--w) * 0.06); left: calc(var(--w) * 0.06); width: calc(var(--w) * 0.88); }
+/* A flat turn: the number narrows to nothing, then the poster widens. WebKit can show a 3D flip's back through its front. */
+.ticket[data-turned] .ticket-down { scale: 0 1; }
+.ticket[data-turned] .ticket-up { scale: 1 1; transition: scale 0.25s ease-out 0.25s; }
+
+/*
+ * Number 1's entrance: it trembles, pops over, and little red tickets burst from behind it. Real seconds, so --slow.
+ * The stubs end with the pop, which takes them off the page.
+ */
+.ticket-table li { position: relative; }
+.ticket-table li[data-burst] { z-index: 1; } /* its stubs fall over the other tickets */
+.ticket-table li > .ticket { z-index: 1; } /* and stay behind its own poster */
+.ticket-table[data-row='true'] li > .ticket { transform-origin: 50% 100%; } /* side by side, it grows upwards, off the words */
+.ticket-table li[data-burst] > .ticket { animation: ticket-pop calc(2s * var(--slow)) linear both; }
+/* It turns at the top of the tremble, quicker than the others. */
+li[data-burst] .ticket[data-turned] .ticket-down { transition: scale calc(0.16s * var(--slow)) ease-in calc(0.5s * var(--slow)); }
+li[data-burst] .ticket[data-turned] .ticket-up { transition: scale calc(0.16s * var(--slow)) ease-out calc(0.66s * var(--slow)); }
+.ticket-burst { position: absolute; top: 50%; left: 50%; pointer-events: none; }
+.ticket-burst i { position: absolute; display: block; opacity: 0; }
+.ticket-glow { width: calc(var(--w) * 2.6); height: calc(var(--w) * 3.2); translate: -50% -50%; background: radial-gradient(closest-side, rgb(255 228 200 / 0.4), rgb(255 228 200 / 0)); animation: ticket-glow calc(2s * var(--slow)) both; }
+.ticket-stub {
+  --long: calc(var(--w) * var(--s));
+  width: var(--long); height: calc(var(--long) * 0.55); left: calc(var(--long) / -2); top: calc(var(--long) * -0.275);
+  -webkit-mask: radial-gradient(circle calc(var(--long) * 0.132) at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--long) * 0.132) at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle calc(var(--long) * 0.132) at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--long) * 0.132) at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
+  animation: ticket-stub calc(1.2s * var(--slow)) linear calc(var(--delay) * var(--slow)) both;
+}
+/* Stubs that fly past the slide's edge are cut off there, and never make it scroll. */
+.card.card-tickets { overflow: clip; }
+
+@keyframes ticket-pop {
+  0% { transform: none; }
+  5% { transform: scale(0.96) rotate(-3deg); }
+  9% { transform: scale(0.95) rotate(3deg); }
+  13% { transform: scale(0.94) rotate(-3.5deg); }
+  17% { transform: scale(0.93) rotate(3.5deg); }
+  21% { transform: scale(0.92) rotate(-4deg); }
+  25% { transform: scale(0.9); }
+  39% { transform: scale(1.26); }
+  47.5%, 72.5% { transform: scale(1.18); }
+  100% { transform: none; }
+}
+@keyframes ticket-glow {
+  0%, 30% { opacity: 0; scale: 0.6; }
+  42.5% { opacity: 1; scale: 1.1; }
+  100% { opacity: 0; scale: 1.2; }
+}
+@keyframes ticket-stub {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.6); animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
+  4% { opacity: 1; }
+  45% { opacity: 1; transform: translate(calc(var(--w) * var(--x)), calc(var(--w) * var(--y))) rotate(var(--spin)) scale(1); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.6); }
+  100% { opacity: 0; transform: translate(calc(var(--w) * var(--x) * 1.12), calc(var(--w) * var(--y2))) rotate(calc(var(--spin) * 1.7)) scale(0.9); }
+}
+
+/* Cuts the pack off at the bottom of its space, so it never crosses the words under it. */
+.pack-slot { position: absolute; inset: 0; z-index: 9; clip-path: inset(-100vh -100vw 0); pointer-events: none; }
+.pack { position: absolute; inset: 0; pointer-events: auto; margin: auto; width: min(70%, 16rem, 62cqh); height: min(100%, 26rem); container-type: size; padding: 0; display: grid; grid-template-rows: minmax(2rem, 14%) 1fr; color: var(--light); transition: translate 0.7s 0.25s cubic-bezier(0.6, 0, 0.4, 1), opacity 0.4s 0.5s, visibility 0s 1s; }
+.pack[data-torn] { translate: 0 100vh; opacity: 0; visibility: hidden; pointer-events: none; }
+.pack-strip { display: grid; place-items: center; background: #b72626; border-bottom: 3px dashed var(--light); font-size: clamp(0.6875rem, 8cqw, 1rem); font-weight: 800; transform-origin: left bottom; transition: translate 0.55s cubic-bezier(0.5, 0, 0.3, 1), rotate 0.55s, opacity 0.4s 0.15s; }
+.pack[data-torn] .pack-strip { translate: 60% -150%; rotate: 24deg; opacity: 0; }
+.pack-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em; padding: 1em; background: repeating-linear-gradient(90deg, var(--velvet) 0 22px, #8a1616 22px 34px, #7a1212 34px 40px); }
+.pack-body > span { font: 400 min(2.75rem, 18cqw) / 1.1 var(--title-font); text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-face, .ticket[data-turned] .ticket-up, .pack, .pack-strip { transition: none; }
+}

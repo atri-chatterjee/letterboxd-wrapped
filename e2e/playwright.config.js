@@ -15,7 +15,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // On GitHub, also a report to download when something fails.
   reporter: process.env.CI ? [['list'], ['html', { outputFolder: './report', open: 'never' }]] : 'list',
-  timeout: 90_000,
+  timeout: 180_000, // a walk through every slide waits for each one to finish arriving
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },

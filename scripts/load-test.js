@@ -42,10 +42,14 @@ async function fakeTmdb(input, { signal } = {}) {
     tmdb.refused += 1
     return { ok: false, status: 429, headers: new Headers() } // no Retry-After: the harder case
   }
-  if (url.pathname.endsWith('/credits')) { // one director for every five films
-    const id = Number(url.pathname.split('/').at(-2))
+  if (url.pathname.startsWith('/3/movie/')) { // details and credits; one director for every five films
+    const id = Number(url.pathname.split('/').at(-1))
     const director = { job: 'Director', id: 1 + Math.floor(id / 5), name: `Director ${id}`, profile_path: '/face.jpg' }
-    return { ok: true, status: 200, json: async () => ({ crew: [director] }) }
+    // Names and photo names as long as TMDB's usually are, so what is saved has a real size.
+    const cast = Array.from({ length: 20 }, (_, order) =>
+      ({ id: id * 20 + order, order, name: `Made Up Actor ${order}`, profile_path: '/aB3dE5gH7jK9mN1pQ3sT5vW7yZ9.jpg' }))
+    const movie = { runtime: 80 + (id % 90), production_countries: [{ iso_3166_1: 'US' }], credits: { crew: [director], cast } }
+    return { ok: true, status: 200, json: async () => movie }
   }
   const title = url.searchParams.get('query')
   const year = Number(url.searchParams.get('primary_release_year')) || 2020
@@ -61,8 +65,8 @@ process.env.TMDB_API_KEY = 'pretend-key' // whatever the shell holds, the app co
 console.warn = () => {} // the app warns for every batch with a failure
 
 const { fetchPosters } = await import('../src/data/posters.js')
-const { saveFilms, saveDirectors } = await import('../src/data/savedFilms.js')
-const { fetchDirectors } = await import('../src/data/directors.js')
+const { saveFilms, saveDetails } = await import('../src/data/savedFilms.js')
+const { fetchDetails } = await import('../src/data/directors.js')
 const { filmKey } = await import('../src/data/parseDiary.js')
 
 /* Made-up films: 8% little-known, 3% that TMDB doesn't list. */
@@ -147,11 +151,11 @@ async function openYear(films, url) {
   // Then their directors, as the app does once the posters are in.
   const posters = { ...answers }
   const directed = {}
-  await fetchDirectors(films.map((f) => ({ ...f, rating: null, watchedDate: '' })), posters, {
+  await fetchDetails(films.map((f) => ({ ...f, rating: null, watchedDate: '' })), posters, {
     fetch: (_, options) => send(url, options),
     onFound: (found) => {
       Object.assign(directed, found)
-      saveDirectors(found)
+      saveDetails(found)
     },
   })
   const directorSeconds = ((performance.now() - started) * SCALE) / 1000 - seconds

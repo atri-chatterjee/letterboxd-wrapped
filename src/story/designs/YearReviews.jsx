@@ -10,8 +10,8 @@ import './YearReviews.css'
 const FIRST_AT = 0.8 // seconds: the heading and poster are up
 const LAST_AT = 2.7 // so the whole quote, fade included, is there by 3 seconds
 // Two reviews take turns: the shortest after the posters, then the longest.
-const SHORTEST_WORDS = { from: 0.7, to: 1.7 }
-const LONGEST_WORDS = { from: 1.9, to: 3.2 }
+const SHORTEST_WORDS = { from: 1.3, to: 2.3 }
+const LONGEST_WORDS = { from: 2.5, to: 3.8 }
 const WIDEST_STEP = 0.15
 const BRIEF = 24 // characters: a quote this short is set large
 const POSTER_WAIT = 600 // ms: how long the reviews wait for their posters
@@ -50,8 +50,8 @@ function Quote({ text, from = FIRST_AT, to = LAST_AT }) {
 function Review({ review: { film, poster, length, quote }, words, className }) {
   return (
     <div className={className}>
-      {poster && <Poster film={{ ...film, poster }} className="focus-in" aria-hidden="true" />}
-      <div className="year-reviews-words focus-in">
+      {poster && <Poster film={{ ...film, poster }} className="arrive-picture" aria-hidden="true" />}
+      <div className="year-reviews-words arrive-small">
         <h3>{film.title}</h3>
         {length && <p className="year-reviews-dim">{length}</p>}
         {quote && <Quote text={quote} {...words} />}
@@ -99,7 +99,7 @@ export default function YearReviews({ stats }) {
   return (
     <div ref={root} className={settled ? 'year-reviews' : 'year-reviews is-waiting'}>
       <div className="year-reviews-total">
-        <Title className="focus-in">{title}</Title>
+        <Title className="arrive-head">{title}</Title>
       </div>
       {longest ? (
         <div className="year-reviews-pair">

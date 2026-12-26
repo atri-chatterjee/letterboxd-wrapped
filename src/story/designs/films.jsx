@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Poster from '../../ui/Poster.jsx'
 import Title, { getTitleFit } from '../../ui/Title.jsx'
 import { getCardText } from '../cardText.js'
@@ -13,29 +13,28 @@ const getLine = (title) =>
   Math.max(getTitleFit(title).narrow * 0.65, ...title.split(/\s+/).map((word) => getTitleFit(word).narrow))
 
 /** Counts down to the best one, which gets the most room. */
-export function TopFilms({ stats }) {
+export function TopFilms({ stats, onShow }) {
   const [topReleases] = useState(stats.topReleases) // as known when the card comes up, so no film is swapped
+  // Its first five stay the five for the rest of the play, if tickets haven't settled them.
+  useEffect(() => onShow(topReleases.filter((film) => film.poster !== null).slice(0, 5)), [])
   const [reviews] = useState(stats.reviews)
   const { list, quote, subtitle } = getCardText('top-films', { ...stats, topReleases, reviews })
   const hasPosters = HAS_POSTERS && topReleases.some((film) => film.poster !== null)
   // A poster that was still being looked up can arrive while the card is up.
   const latest = ({ title, year, poster }) =>
     poster ?? stats.posterWall?.find((film) => film.title === title && film.year === year)?.poster
-  // A long list counts down faster, so the last film still gets time on screen.
-  const step = Math.min(0.7, 2.5 / (list.length - 1))
-  const revealAt = (rank) => 0.3 + (list.length - rank) * step + (rank === 1 ? 0.5 : 0)
   return (
     <>
       <ol className="top-films" data-posters={hasPosters} style={{ '--rows': Math.min(5, list.length - 1), '--columns': list.length > 6 ? 2 : 1, '--share': list.length > 6 ? '1fr' : '1.4fr' }}>
         {list.map(({ label, film }, i) => {
-          const review = i === 0 && quote && <blockquote className="top-quote">“{quote}”</blockquote>
+          const review = i === 0 && quote && <blockquote className="top-quote arrive-small">“{quote}”</blockquote>
           // It goes under the poster; without one, under the title.
           const underPoster = hasPosters && Boolean(latest(film))
           return (
-            <li key={i} className="top-film focus-in" data-quoted={review ? true : undefined} style={{ '--at': `${revealAt(i + 1)}s`, '--line': getLine(label) }}>
-              {hasPosters && <Poster film={{ ...film, poster: latest(film) }} aria-hidden="true" />}
-              <span className="rank" aria-hidden="true">{i + 1}</span>
-              <div>
+            <li key={i} className="top-film" data-quoted={review ? true : undefined} style={{ '--line': getLine(label) }}>
+              {hasPosters && <Poster film={{ ...film, poster: latest(film) }} className="arrive-picture" aria-hidden="true" />}
+              <span className="rank arrive-head" aria-hidden="true">{i + 1}</span>
+              <div className="arrive-head">
                 <p className="film-title">{label}</p>
                 {!underPoster && review}
               </div>
@@ -44,7 +43,7 @@ export function TopFilms({ stats }) {
           )
         })}
       </ol>
-      <Subtitle at={revealAt(1) + 0.5}>{subtitle}</Subtitle>
+      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }
@@ -223,19 +222,19 @@ export function Rewatches({ stats }) {
   )
 }
 
-/** A silent-film title card, opened with an iris. */
+/** A silent-film title card. */
 export function Oldest({ stats }) {
   const { title, film, subtitle } = getCardText('oldest', stats)
   return (
     <>
-      <div className="intertitle iris" data-posters={HAS_POSTERS}>
-        {HAS_POSTERS && <Poster film={film} aria-hidden="true" />}
-        <div>
+      <div className="intertitle" data-posters={HAS_POSTERS}>
+        {HAS_POSTERS && <Poster film={film} className="arrive-picture" aria-hidden="true" />}
+        <div className="arrive-head">
           <Title>{title}</Title>
           <p>{film.year}</p>
         </div>
       </div>
-      <Subtitle at={1.7}>{subtitle}</Subtitle>
+      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }
@@ -248,15 +247,15 @@ export function FirstLast({ stats }) {
       <div className="split-screen">
         {list.map(({ label, value, film }, i) => (
           <div key={i} className="half">
-            {HAS_POSTERS && <Poster film={film} aria-hidden="true" />}
-            <div>
+            {HAS_POSTERS && <Poster film={film} className="arrive-picture" aria-hidden="true" />}
+            <div className="arrive-head">
               <p>{value}</p>
               <Title as="h3">{label}</Title>
             </div>
           </div>
         ))}
       </div>
-      <Subtitle at={1.3}>{subtitle}</Subtitle>
+      <Subtitle>{subtitle}</Subtitle>
     </>
   )
 }

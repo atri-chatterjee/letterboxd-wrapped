@@ -26,20 +26,22 @@ export function movePosition(now, step, cardCount, skipped = null) {
 /**
  * Position in the story. Only the viewer moves it: a click or tap (the left third goes back), the arrow
  * keys, space, or Escape (calls onClose, which gets `finish`). `getSkipped` is asked at each move for the
- * cards to pass over. `run` changes on every move.
+ * cards to pass over. While `isHeld` says so, nothing goes forward, and an early press is not kept. `run`
+ * changes on every move.
  */
-export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () => null) {
+export function usePlayback(cardCount, onClose, startIndex = 0, getSkipped = () => null, isHeld = () => false) {
   const [{ index, run, step: stepped = 0 }, setPosition] = useState({ index: startIndex, run: 0 })
 
   const go = useCallback(
     (step) => {
+      if (step > 0 && isHeld()) return
       const skipped = getSkipped()
       setPosition((now) => {
         const next = movePosition(now, step, cardCount, skipped)
         return next === now ? now : { ...next, step } // a jump carries none
       })
     },
-    [cardCount, getSkipped],
+    [cardCount, getSkipped, isHeld],
   )
   /** Ends the countdown, unless the viewer has already gone past it. */
   const begin = useCallback(() => setPosition((now) => (now.index === COUNTDOWN ? { index: 0, run: now.run + 1 } : now)), [])

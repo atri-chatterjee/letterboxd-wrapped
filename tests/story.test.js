@@ -7,8 +7,8 @@ import { getFrames, getShown, getStripLength, getWall } from '../src/story/desig
 import { getRewatchWall, getTileTitle } from '../src/story/designs/films.jsx'
 import { getCreditMonths, getRollSeconds, groupByMonth } from '../src/story/designs/Credits.jsx'
 import { DESIGNS } from '../src/story/designs/index.js'
-import { getWeekPosters } from '../src/story/designs/Weekday.jsx'
-import { getWeek } from '../src/story/designs/week.js'
+import { getWeekPosters } from '../src/story/designs/MonthAndDay.jsx'
+import { getDays } from '../src/story/designs/week.js'
 import { getPosterFilms, withPosters } from '../src/data/posters.js'
 import { describeSummary, getSummary } from '../src/story/summary.js'
 import { COUNTDOWN, jumpToLast, LAST, movePosition } from '../src/story/usePlayback.js'
@@ -27,8 +27,16 @@ describe('getCards', () => {
     expect(cards).not.toContain('ratings')
     expect(cards).not.toContain('top-films')
   })
-  it('skips the busiest month when more than two tie', () => {
-    expect(ids(['A', 'B', 'C', 'D', 'E'].map((t, i) => [`2026-0${i + 1}-01`, t]))).not.toContain('busiest-month')
+  it('tells the month and the day on one card, leaving out a half where more than two tie', () => {
+    const words = (rows) => getCardText('month-day', getStats(diary(rows), 2026))
+    // Five months tie, and the dates are all the first of one, on different weekdays but two Sundays.
+    const spread = ['A', 'B', 'C', 'D', 'E'].map((t, i) => [`2026-0${i + 1}-01`, t])
+    expect(words(spread).month).toBeNull()
+    expect(words(spread).day.title).toBe('Sundays')
+    const oneMonth = ['A', 'B', 'C', 'D', 'E'].map((t, i) => [`2026-03-0${i + 2}`, t])
+    expect([words(oneMonth).month.title, words(oneMonth).day]).toEqual(['March', null])
+    expect(ids(oneMonth).filter((id) => id === 'month-day')).toHaveLength(1)
+    expect(ids(oneMonth.slice(1))).not.toContain('month-day')
   })
   it('skips release-year cards when no years are known', () => {
     const cards = ids([['2026-01-01', 'A', ''], ['2026-01-02', 'B', '']])
@@ -61,7 +69,7 @@ describe('getCardText', () => {
       const { film, list } = getCardText(id, stats)
       return film || list?.every((item) => item.film)
     })
-    expect(withFilm.map(({ id }) => id)).toEqual(['top-films', 'oldest', 'rewatches', 'first-last'])
+    expect(withFilm.map(({ id }) => id)).toEqual(['oldest', 'rewatches', 'top-films', 'first-last'])
   })
   it('keeps the most rewatched film apart from the others', () => {
     const rows = [['2024-01-01', 'A'], ['2025-01-01', 'A'], ['2025-01-02', 'B'], ['2026-01-01', 'B'], ['2026-01-02', 'A'], ['2026-01-03', 'A']]
@@ -72,7 +80,7 @@ describe('getCardText', () => {
   })
   it('names both months in a tie', () => {
     const rows = [['2026-03-01', 'A'], ['2026-03-02', 'B'], ['2026-07-01', 'C'], ['2026-07-02', 'D'], ['2026-09-01', 'E']]
-    expect(getCardText('busiest-month', getStats(diary(rows), 2026)).title).toBe('March and July')
+    expect(getCardText('month-day', getStats(diary(rows), 2026)).month.title).toBe('March and July')
   })
 })
 
@@ -81,7 +89,7 @@ describe('a full year', () => {
     const entries = getSampleEntries()
     expect(getYears(entries)).toEqual([2025, 2024])
     const stats = getStats(entries, 2025)
-    expect(getCards(stats)).toHaveLength(13)
+    expect(getCards(stats)).toHaveLength(12)
     expect(stats.rewatches.mostRewatched).toMatchObject({ title: 'Moonstruck', views: 3 })
   })
 })
@@ -143,34 +151,47 @@ describe('cards reached in a playing story', () => {
 
   it('keep their places while the guess card moves ahead', () => {
     const before = [...list('opening', 'ratings'), asking('first'), ...list('first-last')]
-    const now = [...list('opening', 'ratings'), asking('hot-take'), ...list('hot-take', 'first-last', 'summary')]
-    expect(ids(keepReached(before, 2, now))).toEqual(['opening', 'ratings', 'guess hot-take', 'hot-take', 'first-last', 'summary'])
+    const now = [...list('opening', 'ratings'), asking('hot-take'), ...list('tickets', 'first-last', 'summary')]
+    expect(ids(keepReached(before, 2, now))).toEqual(['opening', 'ratings', 'guess hot-take', 'tickets', 'first-last', 'summary'])
     expect(ids(keepReached([], 0, list('opening', 'total')))).toEqual(['opening', 'total'])
   })
 
   it('never add a second guess card once one has been reached', () => {
-    const before = [...list('opening'), asking('hot-take'), ...list('hot-take', 'top-films')]
-    const now = [...list('opening', 'hot-take'), asking('first'), ...list('top-films', 'summary')]
-    expect(ids(keepReached(before, 3, now))).toEqual(['opening', 'guess hot-take', 'hot-take', 'top-films', 'summary'])
+    const before = [...list('opening'), asking('hot-take'), ...list('ratings', 'top-films')]
+    const now = [...list('opening', 'ratings'), asking('first'), ...list('top-films', 'summary')]
+    expect(ids(keepReached(before, 3, now))).toEqual(['opening', 'guess hot-take', 'ratings', 'top-films', 'summary'])
   })
 
   it('know which cards give an answer away', () => {
-    expect(['hot-take', 'director', 'top-films', 'summary', 'first-last', 'credits', 'total'].map(answersShownBy))
+    expect(['ratings', 'director', 'top-films', 'summary', 'first-last', 'credits', 'total'].map(answersShownBy))
       .toEqual([['hot-take'], ['director'], [], [], ['first'], ['first'], []])
   })
 
   it('rule out a question once its answer has been reached', () => {
     expect(passedKinds(list('opening', 'streak'))).toEqual([])
-    // A question without a slide of its own is too late once the story is where it would go.
-    expect(passedKinds(list('opening', 'ratings'))).toEqual(['date'])
-    expect(passedKinds(list('opening', 'ratings', 'hot-take', 'top-films'))).toEqual(['hot-take', 'date', 'lowest'])
+    // Two go right before the ratings, and the date and the director come earlier, so none of these can be added then.
+    expect(passedKinds(list('opening', 'ratings'))).toEqual(['hot-take', 'date', 'director', 'lowest'])
     expect(passedKinds(list('opening'))).toEqual([])
   })
 
+  it('asks every question before any slide that shows its answer', () => {
+    const stats = { ...getStats(getSampleEntries(), 2025), director: {}, hours: { total: 9 }, cinema: {}, moviegoerType: {}, posterWall: [] }
+    const cards = ids(getCards(stats)).filter((id) => !id.startsWith('guess'))
+    expect(cards.slice(-9)).toEqual(['cinema', 'type', 'hours', 'ratings', 'tickets', 'top-films', 'first-last', 'credits', 'summary'])
+    for (const ask of ['hot-take', 'date', 'director', 'lowest', 'first']) {
+      const placed = ids(placeGuess(cards.map((id) => ({ id })), ask))
+      const at = placed.indexOf(`guess ${ask}`)
+      expect(at, ask).toBeGreaterThan(0)
+      placed.forEach((id, i) => {
+        if (answersShownBy(id).includes(ask)) expect(i, `${ask} before ${id}`).toBeGreaterThan(at)
+      })
+    }
+  })
+
   it('put the one guess card where its question goes', () => {
-    const cards = list('opening', 'streak', 'ratings', 'hot-take', 'top-films', 'director', 'first-last')
+    const cards = list('opening', 'streak', 'director', 'ratings', 'top-films', 'first-last')
     const at = (ask) => { const placed = ids(placeGuess(cards, ask)); return placed[placed.indexOf(`guess ${ask}`) + 1] }
-    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['hot-take', 'ratings', 'director', 'hot-take', 'first-last'])
+    expect(['hot-take', 'date', 'director', 'lowest', 'first'].map(at)).toEqual(['ratings', 'director', 'director', 'ratings', 'first-last'])
     expect(ids(placeGuess(placeGuess(cards, 'date'), 'first')).filter((id) => id.startsWith('guess'))).toEqual(['guess first'])
     expect(ids(placeGuess(cards, null))).toEqual(ids(cards))
     // Without the slide that answers it, there is nothing to guess ahead of; the lowest rated needs no slide.
@@ -184,7 +205,7 @@ describe('card designs', () => {
   it('has a design for every card', () => {
     // With a poster for every film, so the guess card can be asked.
     const posters = Object.fromEntries(getSampleEntries().map(({ filmKey }) => [filmKey, { poster: `${filmKey}.jpg`, genres: [] }]))
-    const cards = getCards({ ...withPosters(getStats(getSampleEntries(), 2025), posters), hotTake: {}, director: {}, reviews: { count: 1, ofTopFilm: {} } })
+    const cards = getCards({ ...withPosters(getStats(getSampleEntries(), 2025), posters), hotTake: {}, director: {}, hours: {}, countries: [{}, {}], cinema: {}, reviews: { count: 1, ofTopFilm: {} } })
     expect(cards.map(({ id }) => id).filter((id) => !DESIGNS[id])).toEqual([])
     expect(cards).toHaveLength(Object.keys(DESIGNS).length)
   })
@@ -239,47 +260,17 @@ describe('card designs', () => {
     expect(getShown(films, (url) => loaded.has(url)).map((film) => film.poster)).toEqual(['a.jpg', 'c.jpg'])
     expect(getShown(films, () => false)).toEqual([])
   })
-  it('fits a poster for every film of the week, and larger ones for the favorite day', () => {
-    const label = { width: 60, height: 17, gap: 10 }
-    const heightOf = ({ across, onTop, perLine, poster }, counts) => {
-      expect(across * (perLine * poster * 1.08 - poster * 0.08 + (onTop ? 0 : label.width)) + (across - 1) * 2 * label.gap).toBeLessThanOrEqual(width + 0.01)
-      let height = -label.gap
-      for (let i = 0; i < counts.length; i += across) {
-        const lines = Math.ceil(Math.max(...counts.slice(i, i + across)) / perLine)
-        const posters = lines && poster * (lines * 1.58 - 0.08)
-        height += label.gap + (onTop ? label.height + posters : Math.max(label.height, posters))
-      }
-      return height
-    }
-    let width
-    for (const box of [[350, 340], [280, 230], [760, 125], [1296, 450], [1500, 340]]) {
-      width = box[0]
-      for (const [favorites, others] of [[[1], [0, 0, 0, 0, 0, 1]], [[6], [1, 2, 2, 2, 3, 4]], [[25], [10, 11, 13, 12, 18, 21]], [[78], [45, 48, 50, 47, 62, 70]], [[90], [2, 1, 0, 3, 4, 6]], [[15, 15], [4, 5, 3, 6, 9]]]) {
-        const week = getWeek(favorites, others, ...box, label)
-        expect(week.others.poster).toBeGreaterThan(3)
-        expect(week.others.poster).toBeLessThanOrEqual(week.favorite.poster * 0.6)
-        expect(heightOf(week.favorite, favorites) + heightOf(week.others, others) + 1.5 * label.gap).toBeLessThanOrEqual(box[1] + 0.01)
+  it('fits the favorite days\' posters in their box, or says there is no layout', () => {
+    for (const [width, height] of [[600, 420], [350, 170], [380, 90]]) {
+      for (const counts of [[1], [6], [40], [12, 12]]) {
+        const label = { width: 0, height: counts.length > 1 ? 22 : 0, gap: 8 }
+        const { across, perLine, poster } = getDays(counts, width, height, label)
+        const lines = Math.ceil(Math.max(...counts) / perLine)
+        expect(poster * (lines * 1.58 - 0.08) * Math.ceil(counts.length / across)).toBeLessThanOrEqual(height + 0.01)
+        expect(across * perLine * poster).toBeLessThanOrEqual(width + 0.01)
       }
     }
-  })
-  it('gives the favorite day the room when no other day has posters', () => {
-    const label = { width: 60, height: 17, gap: 10 }
-    for (const [width, height] of [[1480, 330], [350, 415], [280, 239], [760, 136]]) {
-      const { favorite, others } = getWeek([5], [0, 0, 0, 0, 0, 0], width, height, label)
-      expect(others).toEqual({ across: 3, onTop: false, perLine: 1, poster: 0 })
-      const lines = Math.ceil(5 / favorite.perLine)
-      const used = favorite.poster * (lines * 1.58 - 0.08) + (favorite.onTop ? 17 : 0) + 15 + 2 * 17 + 10
-      expect(used).toBeLessThanOrEqual(height + 0.01)
-      expect(favorite.poster).toBeGreaterThan(getWeek([5], [1, 1, 1, 1, 1, 1], width, height, label).favorite.poster)
-    }
-  })
-  it('has no poster layout for a favorite day without posters, or without room', () => {
-    const label = { width: 60, height: 17, gap: 10 }
-    expect(getWeek([0], [2, 1, 1, 0, 0, 1], 1480, 330, label)).toBeNull()
-    expect(getWeek([0, 0], [2, 1, 0, 0, 1], 1480, 330, label)).toBeNull()
-    expect(getWeek([5], [0, 0, 0, 0, 0, 0], 300, 40, label)).toBeNull()
-    expect(getWeek([5], [2, 1, 1, 0, 0, 1], 300, 20, label)).toBeNull()
-    expect(getWeek([5, 0], [2, 1, 0, 0, 1], 1480, 330, label)).not.toBeNull()
+    expect(getDays([0], 600, 400, { width: 0, height: 0, gap: 8 })).toBeNull()
   })
   it('puts every viewing with a loaded poster under its weekday', () => {
     const stats = getStats(diary([

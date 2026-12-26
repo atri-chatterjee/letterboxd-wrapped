@@ -4,7 +4,6 @@
   .story .card-summary { padding-bottom: calc(max(var(--pad), 1rem) + env(safe-area-inset-bottom)); }
 }
 
-.summary-side { display: grid; gap: clamp(0.75rem, 4cqh, 2rem); }
 /* Two by two: Share and the year list share a column, so they match in width and edges. */
 .summary-actions {
   --row: 3.25rem;
@@ -38,7 +37,6 @@
 .other-file.text-button:hover { color: var(--light); }
 
 @media (max-aspect-ratio: 1/1) {
-  .summary-side { justify-items: center; gap: 0.5rem; }
   .summary-actions { justify-content: center; column-gap: 1rem; }
   .summary-actions:not(:has(.year-select)) .other-file { justify-self: center; }
 }
@@ -59,10 +57,5 @@
   .summary-actions:has(.year-select) .actions .text-button { grid-area: 3 / 1; justify-self: center; }
   .summary-actions:has(.year-select) .other-file { grid-area: 3 / 2; justify-self: center; white-space: nowrap; }
 }
-/* Phones on their side */
-@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
-  .summary .summary-side .title { max-width: none; font-size: 2rem; }
-}
-
 /* Phones have a down arrow under the last card. */
 .story[data-swipe] .card-summary { padding-bottom: calc(3.25rem + env(safe-area-inset-bottom)); }

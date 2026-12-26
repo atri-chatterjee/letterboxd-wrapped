@@ -7,14 +7,21 @@ const BATCH = 10 // one request to TMDB each, so a bigger batch than for posters
 // live site's 300. It isn't the rule, because a busy server leaves more of a big batch unanswered.
 const BIG_YEAR = 500
 
-/** A film's directors: from its answer, else as looked up since. Null if the lookup failed, undefined if unanswered. */
-const directorsOf = (key, posters, found) => posters[key]?.directors ?? found[key]
+/**
+ * A film's { directors, runtime, cast, countries }: in its answer, else as looked up since. Null if the lookup
+ * failed, undefined if unanswered.
+ */
+export const detailsOf = (key, posters, found) => (posters[key]?.directors ? posters[key] : found[key])
+const directorsOf = (key, posters, found) => {
+  const details = detailsOf(key, posters, found)
+  return details && details.directors
+}
 
 /** Whether this film's answer says there are directors to ask for. */
-const asksFor = (answer) => Boolean(answer?.id) && !answer.isShow
+export const asksFor = (answer) => Boolean(answer?.id) && !answer.isShow
 
 /** The year's films once each, with the best rating given this year and the latest watch. */
-function yearFilms(credits) {
+export function yearFilms(credits) {
   const films = new Map()
   for (const { title, year, rating, watchedDate } of credits) {
     const key = filmKey(title, year)
@@ -29,6 +36,12 @@ function yearFilms(credits) {
   }
   return [...films.values()]
 }
+
+/** A person's films as the slide shows them: your best rated first, then the latest watched. */
+export const bestFirst = (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.watchedDate.localeCompare(a.watchedDate)
+
+export const shownFilms = (films, posters) => films.toSorted(bestFirst).map(({ key, title, year, rating, watchedDate }) =>
+  ({ title, year, rating, watchedDate, poster: posters[key]?.poster ?? null }))
 
 /**
  * Everyone with at least two films this year, best first: the most different films, then the
@@ -74,15 +87,18 @@ function quizFrom(everyone, unknown, broken) {
   return wrong.length < 2 ? null : { answer: face(top), wrong: wrong.map(face) }
 }
 
+/** Whether any of these films' answers or details are still being looked up. */
+export const isPending = (films, posters, found) => films.some(({ key }) =>
+  posters[key] === undefined || (asksFor(posters[key]) && detailsOf(key, posters, found) === undefined))
+
 /**
- * The director of the year as { name, photo, count, films }: the best ranked one with a photo, or null.
- * `films` are in the order last watched, each with its poster's URL if it has one. `pending` is true,
+ * The director of the year as { id, name, photo, count, films }: the best ranked one with a photo, or null.
+ * `films` are best rated first (see bestFirst), each with its poster's URL if it has one. `pending` is true,
  * and nobody is named, while any film's answer or directors are still being looked up.
  */
 export function pickDirector(credits, posters, found = {}, broken = new Set()) {
   const films = yearFilms(credits)
-  const pending = films.some(({ key }) =>
-    posters[key] === undefined || (asksFor(posters[key]) && directorsOf(key, posters, found) === undefined))
+  const pending = isPending(films, posters, found)
   if (pending) return { director: null, pending }
   const byKey = Object.fromEntries(films.filter(({ key }) => !posters[key]?.isShow).map(({ key }) => [key, directorsOf(key, posters, found)]))
   const everyone = rankDirectors(credits, byKey, 1)
@@ -90,26 +106,25 @@ export function pickDirector(credits, posters, found = {}, broken = new Set()) {
   const quiz = quizFrom(everyone, unknown, broken)
   const best = everyone.find(({ photo, films }) => films.length >= AT_LEAST && photo && !broken.has(photo))
   if (!best) return { director: null, pending, quiz }
-  const { name, photo } = best
+  const { id, name, photo } = best
   return {
     pending,
     quiz,
     director: {
+      id,
       name,
       photo,
       count: best.films.length,
-      films: best.films
-        .toSorted((a, b) => a.watchedDate.localeCompare(b.watchedDate))
-        .map(({ key, title, year }) => ({ title, year, poster: posters[key]?.poster ?? null })),
+      films: shownFilms(best.films, posters),
     },
   }
 }
 
 /**
- * Looks up the directors of these films, once their posters are in, calling onFound({ filmKey: directors })
- * with null for each that failed. Only TMDB ids are sent.
+ * Looks up the directors, cast, running time and countries of these films, once their posters are in, calling
+ * onFound({ filmKey: { directors, runtime, cast, countries } }) with null for each that failed. Only TMDB ids are sent.
  */
-export function fetchDirectors(credits, posters, { onFound, ...options }) {
+export function fetchDetails(credits, posters, { onFound, ...options }) {
   const keys = new Map() // id -> the films with it
   for (const { key } of yearFilms(credits)) {
     const answer = posters[key]
@@ -120,6 +135,6 @@ export function fetchDirectors(credits, posters, { onFound, ...options }) {
     size: keys.size > BIG_YEAR ? 2 * BATCH : BATCH,
     key: ({ id }) => id,
     onFound: (found) => onFound(Object.fromEntries(Object.entries(found)
-      .flatMap(([id, answer]) => keys.get(Number(id)).map((key) => [key, answer?.directors ?? null])))),
+      .flatMap(([id, answer]) => keys.get(Number(id)).map((key) => [key, answer?.directors ? answer : null])))),
   })
 }

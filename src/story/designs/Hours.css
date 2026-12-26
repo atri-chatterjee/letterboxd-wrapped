@@ -1,0 +1,25 @@
+/* The big number and the longest film. Upright: stacked. Wide: side by side. */
+.card-hours { container-type: size; }
+.hours { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6cqh; text-align: center; }
+.hours p { margin: 0; }
+.hours-total { display: grid; justify-items: center; font-weight: 400; font-family: var(--title-font); }
+/* The final number holds the space, so nothing moves while this one gains digits. */
+.hours .tally-number { position: relative; font-size: min(30cqh, 150cqw / var(--digits)); font-variant-numeric: lining-nums; }
+.hours-unit { font-size: clamp(1.25rem, min(8cqw, 6cqh), 2.75rem); line-height: 1.2; }
+.hours-longest { display: grid; justify-items: center; gap: 2cqh; min-width: 0; max-width: 100%; }
+.hours-longest .poster { width: min(10rem, 22cqh); }
+.hours-label { font-size: 0.875rem; color: var(--dim); }
+.hours-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: 400 clamp(1.125rem, 4cqh, 2rem) / 1.15 var(--title-font); }
+.hours-length { font-weight: 700; }
+
+@media (min-aspect-ratio: 1/1) {
+  .hours { flex-direction: row; gap: 8cqw; }
+  .hours .tally-number { font-size: min(52cqh, 60cqw / var(--digits)); }
+  .hours-unit { font-size: clamp(1.25rem, min(5cqw, 10cqh), 2.75rem); }
+  .hours-longest { display: flex; align-items: center; gap: 1.5rem; max-width: 50cqw; text-align: left; }
+  .hours-longest .poster { flex: none; width: min(14rem, 50cqh, 18cqw); }
+  .hours-longest > div { min-width: 0; }
+  .hours-title { font-size: clamp(1.125rem, 7cqh, 2.75rem); }
+  .hours-label { font-size: clamp(0.875rem, 3cqh, 1.25rem); }
+  .hours-length { font-size: clamp(1rem, 3.5cqh, 1.5rem); }
+}

@@ -22,88 +22,83 @@ async function play(page, films, { answers = true } = {}) {
   await startMovie(page)
 }
 
-/** Presses Next until the ratings slide is up. */
-async function goToRatings(page) {
+/** Presses Next until the slide with the average rating and the hottest take is up, past the guess slide. */
+async function goToSlide(page) {
   const story = page.locator('.story')
   for (let i = 0; i < 10 && (await story.getAttribute('data-card')) !== 'ratings'; i += 1) await button(page, 'Next').click()
   await onCard(page, 'ratings')
 }
 
-/** Goes on from the ratings slide to the hottest take, past the guess slide that asks about it. */
-async function goToHotTake(page) {
-  await button(page, 'Next').click()
-  await onCard(page, 'guess')
-  await button(page, 'Next').click()
-  await onCard(page, 'hot-take')
-}
-
 /** Whether everything on the slide is inside the picture, above the Previous and Next buttons, with no overlap. */
-const fits = (page) => page.locator('.card-hot-take').evaluate((card) => {
-  const parts = ['h2', '.poster', 'h3', 'dl', '.subtitle'].map((name) => card.querySelector(name).getBoundingClientRect())
+const fits = (page) => page.locator('.card-ratings').evaluate((card) => {
+  const parts = [...card.querySelectorAll('h2, .ratings, .poster, dl, .subtitle')].map((part) => part.getBoundingClientRect())
   const bottom = document.querySelector('.story-bottom').getBoundingClientRect().top
   const inside = parts.every((box) => box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= bottom)
   const apart = parts.every((a, i) => parts.slice(i + 1).every((b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1))
   return inside && apart
 })
 
-/** Seconds after the slide appears that its last animation ends. */
-const lastEnd = (page) => page.locator('.card-hot-take').evaluate((card) =>
-  Math.max(0, ...card.getAnimations({ subtree: true }).map((animation) => animation.effect.getComputedTiming().endTime)) / 1000)
+/** When each of the card's arrivals is set to end, in seconds, read from its styles, so a slow computer can't miss one. */
+const ends = (page) => page.locator('.card-ratings').evaluate((card) => [...card.querySelectorAll('*')].flatMap((part) => {
+  const { animationName, animationDelay, animationDuration } = getComputedStyle(part)
+  return /^(arrive|rise)/.test(animationName) ? [parseFloat(animationDelay) + parseFloat(animationDuration)] : []
+}))
 
-test('shows the film you loved and others did not, between the ratings and the top films', async ({ page }) => {
+test('shows the average rating, then the film you loved and others did not', async ({ page }) => {
   await play(page, LOVED)
-  await goToRatings(page)
-  await goToHotTake(page)
-  const card = page.locator('.card-hot-take')
-  await expect(card.getByRole('heading', { name: 'Your hottest take' })).toBeVisible()
+  await goToSlide(page)
+  const card = page.locator('.card-ratings')
+  await expect(card.getByRole('heading', { name: '4.17 stars' })).toBeVisible()
   await expect(card.getByRole('heading', { name: 'Laundromat Hearts' })).toBeVisible()
   await expect(card.locator('dd [aria-hidden]')).toHaveText(['★★★★★', '★★½'])
-  await expect(card.locator('.subtitle')).toHaveText('You loved it. Most people did not.')
-  expect(await lastEnd(page)).toBeLessThan(2.5) // it is all there soon
+  await expect(card.locator('.subtitle')).toHaveText(['Your average rating.', 'Your hottest take.'])
+  expect(Math.max(...await ends(page))).toBeLessThan(2) // it is all there soon
   await expect.poll(() => fits(page)).toBe(true)
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'tickets')
+  await expect(page.locator('.card-tickets')).toHaveCount(1) // the slide before has faded out
   await button(page, 'Previous').click()
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
+  await expect(page.locator('.card-ratings')).toHaveCount(1)
+  // Gone back to, each arrival is set to have ended long ago: it is simply there.
+  expect((await ends(page)).filter((end) => end > 0)).toEqual([])
 })
 
-test('words it the other way round, and keeps a long title in place', async ({ page }) => {
+test('keeps a long title in place', async ({ page }) => {
   await play(page, [[LONG, 1, 8.2], ...HATED.slice(1)])
-  await goToRatings(page)
-  await goToHotTake(page)
-  await expect(page.locator('.card-hot-take .subtitle')).toHaveText('Most people loved it. You did not.')
+  await goToSlide(page)
+  await expect(page.locator('.card-ratings').getByRole('heading', { name: LONG })).toBeVisible()
   await expect.poll(() => fits(page)).toBe(true)
 })
 
 test('stays until the viewer goes on', async ({ page }) => {
   await play(page, HATED)
-  await goToRatings(page)
-  await goToHotTake(page)
+  await goToSlide(page)
   await page.waitForTimeout(7000)
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'tickets')
 })
 
 test('is complete at once with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await play(page, LOVED)
-  await goToRatings(page)
-  await goToHotTake(page)
-  await expect(page.locator('.card-hot-take .subtitle')).toBeVisible()
-  expect(await lastEnd(page)).toBe(0)
+  await goToSlide(page)
+  await expect(page.locator('.card-ratings .subtitle')).toHaveCount(2)
+  expect(await ends(page)).toEqual([])
 })
 
-test('is left out when no rating differs by a star', async ({ page }) => {
+test('has the average alone when no rating differs by a star', async ({ page }) => {
   await play(page, [['Paper Comets', 3.5, 7], ['Night Ferry', 4, 7.6], ['Brass Weather', 4, 8.2]])
-  await goToRatings(page)
-  await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await goToSlide(page)
+  await expect(page.locator('.card-ratings section')).toHaveCount(1)
+  await expect.poll(() => fits(page)).toBe(true)
 })
 
-test('is passed over while the lookup has not answered', async ({ page }) => {
+test('has the average alone while the lookup has not answered', async ({ page }) => {
   await play(page, LOVED, { answers: false })
-  await goToRatings(page)
+  await goToSlide(page)
+  await expect(page.locator('.card-ratings section')).toHaveCount(1)
   await button(page, 'Next').click()
-  await onCard(page, 'top-films')
+  await onCard(page, 'top-films') // no posters yet, so no tickets either
 })

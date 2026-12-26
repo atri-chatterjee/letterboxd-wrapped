@@ -6,6 +6,6 @@ describe('the film count', () => {
   const at = (ms) => countAt(ms / PACE, 137)
 
   it('waits, counts up evenly and stops at the total', () => {
-    expect([0, 300, 700, 1100, 1900, 5000].map(at)).toEqual([0, 0, 34, 69, 137, 137])
+    expect([0, 640, 785, 1075, 1220, 5000].map(at)).toEqual([0, 0, 34, 103, 137, 137])
   })
 })

@@ -1,46 +1,49 @@
-/* A portrait, the name on a cinema sign and a strip of film. Upright: stacked. Wide: the portrait on the left. */
-.card-director { container-type: size; --pad: clamp(0.25rem, 1.5dvh, 2rem); gap: clamp(0.5rem, 2dvh, 1.5rem); }
-.director { --columns: 4; --photo: min(30cqh, 50cqw); width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; text-align: center; }
-.director:is([data-films='5'], [data-films='6'], [data-films='9']) { --columns: 3; }
-.director:is([data-films='10'], [data-films='11'], [data-films='12']) { --columns: 6; }
-.director[data-films='1'] { --columns: 1; }
-.director[data-films='2'] { --columns: 2; }
-.director[data-films='3'] { --columns: 3; }
-.director-kicker { flex: none; margin: 0; font: 400 clamp(1.125rem, 3.8cqh, 2rem) / 1.2 var(--title-font); }
-.director-photo { flex: none; height: var(--photo); aspect-ratio: 2 / 3; object-fit: cover; background: var(--seat); border: 4px solid var(--light); outline: 4px solid #000; }
-.director-marquee { flex: none; box-sizing: border-box; max-width: 100%; min-width: min(100%, 16rem); margin: 0; padding: 1.2cqh 1rem; border: 6px dotted #e8c36a; border-radius: 8px; box-shadow: inset 0 0 0 4px #9e1b1b; background: #221a16; font: 400 clamp(1.375rem, min(7.5cqw, 5cqh), 4.25rem) / 1.15 var(--title-font); text-wrap: balance; overflow-wrap: anywhere; }
-/* The strip has what the rest leaves, so a long name makes the posters smaller instead of pushing them out. */
-.director-film { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; container: director-film / size; }
-/* Posters are as large as that room allows, for however many rows. 2.5rem is the strip's own edges. */
-.director-strip { --rows: 1; --poster: min((100cqw - 2rem) / var(--columns) - 0.5rem, (100cqh - 2.5rem - (var(--rows) - 1) * 0.5rem) / var(--rows) / 1.5, 9rem); flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; box-sizing: content-box; width: calc(var(--columns) * (var(--poster) + 0.5rem) - 0.5rem); margin: 0; padding: 0.75rem 0.5rem; list-style: none; background: #000; border-block: 4px dashed #5b4b40; }
-.director:is([data-films='5'], [data-films='6'], [data-films='7'], [data-films='8'], [data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --rows: 2; }
-.director[data-films='9'] .director-strip { --rows: 3; }
-.director-strip .poster { display: grid; width: var(--poster); }
-.director-strip .focus-in, .director-photo.focus-in, .director-marquee.focus-in { animation-delay: calc(var(--at, 0s) / var(--pace)); }
-.director-photo.focus-in { --at: 0.3s; }
-.director-marquee.focus-in { --at: 0.6s; }
+/* A portrait each, the name on a sign, then the posters of the films. Upright: side by side, each stacked. Wide: each
+   portrait with the rest beside it. The two share their rows, so both sides stay level. */
+.card-director { container-type: size; --pad: clamp(0.25rem, 1.5dvh, 2rem); }
+.people { width: 100%; max-width: 76rem; height: 100%; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3cqh; text-align: center; }
+.people p, .people ul { margin: 0; padding: 0; list-style: none; }
+.people-title { font: 400 clamp(1.25rem, min(7cqw, 5.5cqh), 3.25rem) / 1.15 var(--title-font); text-wrap: balance; }
+.people > ul { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); column-gap: 4cqw; row-gap: 1.2cqh; }
+.people[data-count='1'] > ul { grid-template-columns: minmax(0, 28rem); justify-content: center; }
+.person { min-width: 0; grid-row: span 5; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; }
+.person-photo { grid-row: 1; height: min(30cqh, 62cqw); max-width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border: 4px solid var(--light); outline: 4px solid #000; margin-bottom: 4px; }
+.people[data-count='1'] .person-photo { height: min(38cqh, 100cqw); }
+.person-role { grid-row: 2; font-weight: 700; color: #e8c36a; }
+/* The sign measures its own width, so the longest word of a name always fits it. */
+.person-sign { grid-row: 3; align-self: stretch; width: 100%; container-type: inline-size; display: grid; }
+.people .person-name { box-sizing: border-box; display: grid; place-content: center; padding: 0.6em 0.625rem; border: 5px dotted #e8c36a; border-radius: 8px; box-shadow: inset 0 0 0 3px #9e1b1b; background: #221a16; font: 400 clamp(0.75rem, (100cqw - 2.25rem) / (var(--word) * 0.66), 2rem) / 1.15 var(--title-font); text-wrap: balance; overflow-wrap: anywhere; }
+.people[data-long='true'] .person-name { font-size: clamp(0.75rem, (100cqw - 2.25rem) / (var(--word) * 0.66), 1.375rem); }
+.person-films { grid-row: 4; width: 100%; container-type: inline-size; display: flex; justify-content: center; gap: 6px; }
+.person-films li { flex: none; width: min((100cqw - (var(--narrow-slots) - 1) * 6px) / var(--narrow-slots), 11cqh); }
+.person-films li:nth-child(n + 4) { display: none; }
+.person-films img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--seat); }
+.person-line { grid-row: 5; font-weight: 700; text-wrap: balance; }
 
 @media (min-aspect-ratio: 1/1) {
-  .director { display: grid; grid-template-columns: auto minmax(0, 48rem); grid-template-rows: auto auto minmax(0, 1fr); justify-content: center; justify-items: center; column-gap: 4cqw; row-gap: 3cqh; }
-  .director-photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; height: min(80cqh, 39cqw); }
-  .director-kicker, .director-marquee, .director-film { grid-column: 2; }
-  .director-film { align-self: stretch; }
-  .director-kicker { font-size: clamp(1.125rem, 5cqh, 2rem); }
-  .director-marquee { font-size: clamp(1.5rem, min(5cqw, 11cqh), 4.25rem); }
-  .director-strip { --poster: min((100cqw - 2rem) / var(--columns) - 0.5rem, (100cqh - 2.5rem - (var(--rows) - 1) * 0.5rem) / var(--rows) / 1.5, 11rem); }
+  .people { gap: 5cqh; }
+  .people-title { font-size: clamp(1.25rem, min(5cqw, 9cqh), 3.75rem); }
+  .person-role, .person-line { font-size: clamp(0.9375rem, 3.2cqh, 1.5rem); }
+  .people .person-name { padding-inline: 1.125rem; font-size: clamp(0.875rem, (100cqw - 3.25rem) / (var(--word) * 0.66), min(2.75rem, 7cqh)); }
+  .people[data-long='true'] .person-name { font-size: clamp(0.875rem, (100cqw - 3.25rem) / (var(--word) * 0.66), min(2rem, 6cqh)); }
+  .people > ul { grid-template-rows: repeat(4, auto); row-gap: 2cqh; align-content: center; }
+  .person { grid-row: span 4; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.5cqw; justify-items: stretch; }
+  .person-photo, .people[data-count='1'] .person-photo { grid-column: 1; grid-row: 1 / -1; margin: 0; width: min(14cqw, 36cqh); height: auto; }
+  .person > :not(.person-photo) { grid-column: 2; justify-self: stretch; text-align: center; }
+  .person-role { grid-row: 1; align-self: end; }
+  .person-sign { grid-row: 2; }
+  .person-films { grid-row: 3; }
+  .person-films li, .person-films li:nth-child(n + 4) { display: block; width: min((100cqw - (var(--slots) - 1) * 6px) / var(--slots), 17cqh); }
+  .person-line { grid-row: 4; align-self: start; }
+  .people[data-count='1'] > ul { grid-template-columns: minmax(0, 40rem); }
 }
-
-.director-marquee[data-long='true'] { font-size: clamp(1.125rem, min(5.5cqw, 4cqh), 3rem); }
-
-/* Too little room for two rows of up to six: one row makes them larger. */
-@container director-film (max-height: 209px) {
-  .director:is([data-films='5']) .director-strip { --columns: 5; --rows: 1; }
-  .director:is([data-films='6']) .director-strip { --columns: 6; --rows: 1; }
-}
-/* A phone on its side has the width to put up to twelve in one row. */
-@media (min-aspect-ratio: 1/1) {
-  @container director-film (max-height: 209px) {
-    .director:is([data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --columns: 12; --rows: 1; gap: 0.25rem; width: auto; flex-wrap: nowrap; }
-    .director:is([data-films='10'], [data-films='11'], [data-films='12']) .director-strip { --poster: min(100cqw / 12 - 0.4rem, (100cqh - 2.5rem) / 1.5); }
-  }
+/* A short screen on its side: closer lines, so two long names still fit. */
+@container (max-height: 300px) and (min-aspect-ratio: 1/1) {
+  .people { gap: 0.5cqh; }
+  .people-title { font-size: 1rem; }
+  .person-role, .person-line { font-size: 0.875rem; }
+  .people > ul { row-gap: 0.5cqh; }
+  .person .person-photo, .people[data-count='1'] .person-photo { width: min(12cqw, 40cqh); }
+  .people .person-name, .people[data-long='true'] .person-name { padding-block: 0.35em; font-size: clamp(0.8125rem, (100cqw - 3.25rem) / (var(--word) * 0.66), 1rem); }
+  .person .person-films li { width: min((100cqw - (var(--slots) - 1) * 6px) / var(--slots), 12cqh); }
 }

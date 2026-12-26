@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import letterboxdLogo from '../assets/letterboxd-logo-h.svg?no-inline'
 import { parseUpload } from '../data/parseExport.js'
+import { isHandheld } from './device.js'
 
 // Downloads the export for someone signed in to Letterboxd.
 // Tested fallback, a plain page with an "Export Data" link: https://letterboxd.com/user/exportdata/
 const EXPORT_URL = 'https://letterboxd.com/data/export/'
-const EXPORT_LINK = { href: EXPORT_URL, target: '_blank', rel: 'noopener noreferrer', draggable: false }
+// Phones and tablets get the settings page instead: the Letterboxd app claims the address above and,
+// having no export, leaves people stuck. Its app link file leaves /settings/ to the browser.
+const SETTINGS_URL = 'https://letterboxd.com/settings/data/'
+const exportLink = (handheld) => ({ href: handheld ? SETTINGS_URL : EXPORT_URL, target: '_blank', rel: 'noopener noreferrer', draggable: false })
 
-// Whether this tab has moved on to "Import", so a reload doesn't send it back.
+// Whether this tab has moved on to "Import", so a reload doesn't send it back. 'site' if it moved on
+// by opening the settings page, where there is one more button to tap.
 const STEP_KEY = 'letterboxd-wrapped-has-file'
 const savedStep = () => {
   try {
-    return sessionStorage.getItem(STEP_KEY) !== null
+    return sessionStorage.getItem(STEP_KEY)
   } catch {
-    return false // storage is blocked, so a reload starts over
+    return null // storage is blocked, so a reload starts over
   }
 }
-const saveStep = (hasFile) => {
+const saveStep = (step) => {
   try {
-    if (hasFile) sessionStorage.setItem(STEP_KEY, 'yes')
+    if (step) sessionStorage.setItem(STEP_KEY, step)
     else sessionStorage.removeItem(STEP_KEY)
   } catch {
     // storage is blocked
@@ -38,15 +43,23 @@ export default function UploadScreen({ onEntries }) {
   const input = useRef(null)
   const [status, setStatus] = useState('idle') // idle | dragging | reading
   const [error, setError] = useState(null)
-  const [hasFile, setHasFile] = useState(savedStep)
+  const [hasFile, setHasFile] = useState(() => savedStep() !== null)
+  const [wentToSite, setWentToSite] = useState(() => savedStep() === 'site')
+  const [handheld] = useState(isHandheld)
   const importButton = useRef(null)
   const moveFocus = useRef(false)
 
   const showImport = () => {
     if (hasFile) return
     moveFocus.current = true
-    saveStep(true)
+    saveStep('yes')
     setHasFile(true)
+  }
+  const getData = () => {
+    showImport()
+    if (!handheld) return
+    saveStep('site')
+    setWentToSite(true)
   }
   // The button that had focus is gone, so focus goes to the one in its place.
   useEffect(() => {
@@ -62,7 +75,7 @@ export default function UploadScreen({ onEntries }) {
     setStatus('reading')
     try {
       const { entries, reviews } = await parseUpload(file)
-      saveStep(false) // "Use a different file" starts at the first step again
+      saveStep(null) // "Use a different file" starts at the first step again
       onEntries(entries, reviews)
     } catch (problem) {
       setError(ERRORS[problem.code] ?? OTHER_ERROR)
@@ -130,15 +143,19 @@ export default function UploadScreen({ onEntries }) {
                     </button>
                   ) : (
                     // Waits for the new tab: a link taken off the page during its own click opens nothing.
-                    <a className="button" {...EXPORT_LINK} onClick={() => setTimeout(showImport)}>
+                    <a className="button" {...exportLink(handheld)} onClick={() => setTimeout(getData)}>
                       Get my data
                     </a>
                   )}
                 </div>
+                {/* Holds its space from the start, so "Import" lands where "Get my data" was. */}
+                {handheld && (
+                  <p className="site-hint" data-shown={wentToSite}>On Letterboxd, tap “Export your data”.</p>
+                )}
                 <p className="drop-hint">{status === 'dragging' ? 'Let go to open your export.' : 'or drop your ZIP here'}</p>
               </div>
               {hasFile ? (
-                <a className="text-button other-step" {...EXPORT_LINK}>Get my data again</a>
+                <a className="text-button other-step" {...exportLink(handheld)} onClick={() => setTimeout(getData)}>Get my data again</a>
               ) : (
                 <button className="text-button other-step" onClick={showImport}>I already have my data</button>
               )}

@@ -86,6 +86,9 @@ export async function onCard(page, id, options) {
 // On phones the story's arrows are called "Next slide" and "Previous slide".
 export const button = (page, name) => page.getByRole('button', /^(Next|Previous)$/.test(name) ? { name: new RegExp(`^${name}( slide)?$`) } : { name, exact: true })
 
+/** Until the slide has shown everything: keys, clicks and swipes are ignored going forward until then. A click on Next waits by itself. */
+export const ready = (page) => expect(page.locator('.story-bottom [aria-disabled]')).toHaveCount(0, { timeout: 30_000 }) // the credits roll takes up to about 20 seconds
+
 export async function importZip(page, options) {
   const file = await makeZip(options)
   await page.goto('/')

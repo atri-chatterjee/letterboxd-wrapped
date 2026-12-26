@@ -69,3 +69,42 @@ test('the last page, and no other, says it is powered by TMDB, below everything 
   }
   expect(y + height).toBeLessThanOrEqual(page.viewportSize().height)
 })
+
+test('the last page has no headline: the picture and its buttons sit in the middle', async ({ page }) => {
+  await lastPage(page)
+  await expect(page.getByRole('heading', { name: 'Your 2025 in film' })).toHaveCount(1)
+  await expect(page.getByText('That was your')).toHaveCount(0)
+  const sizes = [page.viewportSize(), ...[[1440, 900], [1650, 780], [390, 664], [402, 700], [402, 874], [402, 620], [844, 390]].map(([width, height]) => ({ width, height }))]
+  for (const size of sizes) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(1200) // the black bars move to their new height
+    const at = `${size.width}x${size.height}`
+    const sheet = await page.locator('.one-sheet').boundingBox()
+    const controls = await page.locator('.summary-actions button:visible, .summary-actions select').evaluateAll((all) => {
+      const boxes = all.map((element) => element.getBoundingClientRect())
+      return { left: Math.min(...boxes.map((b) => b.left)), right: Math.max(...boxes.map((b) => b.right)), top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)) }
+    })
+    expect(sheet.y, at).toBeGreaterThanOrEqual(0)
+    expect(controls.right, at).toBeLessThanOrEqual(size.width)
+    expect(controls.bottom, at).toBeLessThanOrEqual((await page.locator('.tmdb-credit').boundingBox()).y + 1)
+    if (size.width > size.height) {
+      expect(controls.left, at).toBeGreaterThan(sheet.x + sheet.width)
+      expect(Math.abs((controls.top + controls.bottom) / 2 - (sheet.y + sheet.height / 2)), at).toBeLessThanOrEqual(3)
+      expect(Math.abs((sheet.x + controls.right) / 2 - size.width / 2), at).toBeLessThanOrEqual(3)
+    } else {
+      expect(controls.top - sheet.y - sheet.height, at).toBeGreaterThan(0)
+      expect(controls.top - sheet.y - sheet.height, at).toBeLessThanOrEqual(24)
+    }
+    // Both read at one moment: the picture can still be settling the width beside them.
+    const [share, list] = await page.locator('.summary-actions .button, .year-select').evaluateAll((all) => all.map((element) => {
+      const { x, width } = element.getBoundingClientRect()
+      return [Math.round(x), Math.round(width)]
+    }))
+    expect(list, at).toEqual(share)
+    if (process.env.SHOTS) {
+      await expect(button(page, 'Share')).toBeEnabled({ timeout: 20_000 })
+      await page.waitForTimeout(1200)
+      await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-last-${at}.png` })
+    }
+  }
+})

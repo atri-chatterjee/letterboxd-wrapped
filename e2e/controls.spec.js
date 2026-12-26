@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 const LONGER_THAN_IT_USED_TO_STAY = 9000
 
@@ -43,6 +43,7 @@ test('a click goes on, and on the left third goes back', async ({ page, isMobile
   await startMovie(page)
   const { width, height } = page.viewportSize()
   const tap = (x) => page.mouse.click(x, height / 2)
+  await ready(page)
   await tap(width - 20)
   await onCard(page, second.id)
   await tap(20)
@@ -52,9 +53,11 @@ test('a click goes on, and on the left third goes back', async ({ page, isMobile
 test('the arrow keys and space move, and Escape goes to the last page', async ({ page }) => {
   const [first, second, third] = await expectedCards(await importZip(page))
   await startMovie(page)
+  await ready(page)
   await page.keyboard.press('ArrowRight')
   await onCard(page, second.id)
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
+  await ready(page)
   await page.keyboard.press('Space')
   await onCard(page, third.id)
   await page.keyboard.press('ArrowLeft')

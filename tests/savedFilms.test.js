@@ -71,3 +71,9 @@ describe('saved films', () => {
     expect(loadFilms(NOW)).toEqual({})
   })
 })
+
+it('remembers that a film is a special', () => {
+  const special = { ...HEAT, id: 1, directors: [], runtime: 60, cast: [], countries: [], special: true }
+  saveFilms({ 'hour|2025': special }, NOW)
+  expect(loadFilms(NOW)['hour|2025']).toEqual(special)
+})

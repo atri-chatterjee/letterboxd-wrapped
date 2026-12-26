@@ -14,6 +14,15 @@ export function getYears(entries) {
   return [...new Set(entries.map((entry) => entry.watched.year))].sort((a, b) => b - a)
 }
 
+/**
+ * The year the app opens: the newest in the diary. In January (by `today`, the viewer's own clock), when
+ * that is the year just begun and the diary has the one before, the one before: it is the full year.
+ */
+export function getOpeningYear(entries, today) {
+  const [newest, before] = getYears(entries)
+  return today.getMonth() === 0 && newest === today.getFullYear() && before === newest - 1 ? before : newest
+}
+
 /** Index of the largest count, plus every index that shares it. Null when all are 0. */
 function peak(counts) {
   const count = Math.max(...counts)

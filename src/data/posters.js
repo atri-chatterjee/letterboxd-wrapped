@@ -1,3 +1,4 @@
+import { pickCinema } from '../stats/cinema.js'
 import { getTakes, pickHotTake } from '../stats/hotTake.js'
 import { releasedIn, TOP_FILM_COUNT } from '../stats/getStats.js'
 import { getCards } from '../story/cards.js'
@@ -27,15 +28,17 @@ const keyOf = ({ title, year }) => filmKey(title, year)
 
 const byKey = (films) => new Map(films.map(({ title, year }) => [keyOf({ title, year }), { title, year }]))
 
+/** The best ones dated a year off: TMDB may say they came out in this one, which puts them in the top 10. */
+export const nearbyFilms = (stats) =>
+  stats.rankedFilms.filter((film) => Math.abs(film.year - stats.year) === 1).slice(0, TOP_FILM_COUNT)
+
 /**
  * Every film of the year, once each, as { title, year } and nothing else: first the
  * ones cards name, then the rest in the order they were watched.
  */
 export function getPosterFilms(stats) {
   const named = getCards(stats).flatMap(({ id }) => CARD_FILMS[id]?.(stats) ?? []).filter(Boolean)
-  // Then the best ones dated a year off: TMDB may say they came out in this one, which puts them in the top 10.
-  const nearby = stats.rankedFilms.filter((film) => Math.abs(film.year - stats.year) === 1).slice(0, TOP_FILM_COUNT)
-  return [...byKey([...named, ...nearby, ...stats.credits]).values()]
+  return [...byKey([...named, ...nearbyFilms(stats), ...stats.credits]).values()]
 }
 
 /** One { poster, genres } per film, or null where the lookup failed. A status instead of a list if the whole batch failed. */
@@ -55,11 +58,11 @@ async function askServer(films, { signal, fetch }) {
 
 /**
  * Looks films up in small batches, a few side by side, calling onFound({ filmKey: { poster, genres } })
- * after each one. Films without an answer, as when the server ran out of time, are asked for again after
+ * after each one, and onFail() when a whole batch comes to nothing. Films without an answer, as when the server ran out of time, are asked for again after
  * growing pauses; those still unanswered at the end are reported as null. Once `signal` aborts, nothing
  * more is sent or reported. Never rejects.
  */
-export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS, size = BATCH, key = keyOf }) {
+export async function fetchPosters(films, { onFound, signal, fetch = globalThis.fetch, pause = RETRY_PAUSE_MS, size = BATCH, key = keyOf, onFail }) {
   let limited = false // the live site has said to slow down
   /** Sends at most `requests` batches, reports what they find and returns { missing, sent }. */
   const lookUp = async (wanted, requests) => {
@@ -76,6 +79,7 @@ export async function fetchPosters(films, { onFound, signal, fetch = globalThis.
         limited ||= found === 429
         const answers = Array.isArray(found) ? found : null
         failures = answers ? 0 : failures + 1
+        if (!answers) onFail?.() // nothing came of it, for now
         const answered = batch.flatMap((film, i) => (answers?.[i] ? [[film, answers[i]]] : []))
         for (const [film] of answered) missing.delete(film)
         if (answered.length) onFound(Object.fromEntries(answered.map(([film, details]) => [key(film), details])))
@@ -122,6 +126,28 @@ function pickBest(ranked, posters) {
   return kept.slice(0, TOP_FILM_COUNT).map(({ details, ...film }) => ({ ...film, poster: details && details.poster }))
 }
 
+/** The top 10 and the best films of any year, out of these ranked ones, with the number 1 film's review. */
+function topFilms(stats, ranked, posters) {
+  const topReleases = pickBest(ranked.filter((film) => releasedIn(film, stats.year)), posters)
+  return {
+    topReleases,
+    bestFilms: pickBest(ranked, posters), // from any release year
+    // The number 1 film can change when one without a poster, or a special, makes way.
+    reviews: { ...stats.reviews, ofTopFilm: reviewOfTop(stats.reviews.byFilm, topReleases) },
+  }
+}
+
+/**
+ * Pure: leaves comedy and TV specials out of the top 10 and the best films, so the next films move up.
+ * They still count everywhere else. A film's details say `special`, in its answer or as `found` since;
+ * one without them counts as a film.
+ */
+export function withoutSpecials(stats, posters, found = {}) {
+  const isFilm = (film) => !posters[keyOf(film)]?.special && !found[keyOf(film)]?.special
+  const films = stats.rankedFilms.filter(isFilm)
+  return films.length === stats.rankedFilms.length ? stats : { ...stats, ...topFilms(stats, films, posters) }
+}
+
 /**
  * Pure: copies stats, giving each film a card shows a `poster`: an image URL or null.
  * Adds `posterWall`, every film of the year in the order they were watched. There, a
@@ -131,18 +157,16 @@ function pickBest(ranked, posters) {
 export function withPosters(stats, posters) {
   const add = (film) => film && { ...film, poster: posters[keyOf(film)]?.poster ?? null }
   const addOrPending = (film) => film && { ...add(film), poster: posters[keyOf(film)] && posters[keyOf(film)].poster }
-  const topReleases = pickBest(stats.rankedFilms.filter((film) => releasedIn(film, stats.year)), posters)
   return {
     ...stats,
-    // The number 1 film can change when one without a poster makes way.
-    reviews: { ...stats.reviews, ofTopFilm: reviewOfTop(stats.reviews.byFilm, topReleases) },
+    ...topFilms(stats, stats.rankedFilms, posters),
     posterWall: [...byKey(stats.credits)].map(([key, film]) =>
       ({ ...film, poster: posters[key] && posters[key].poster, ...(posters[key]?.isShow && { isShow: true }) })),
-    topReleases,
-    bestFilms: pickBest(stats.rankedFilms, posters), // from any release year
     hotTake: pickHotTake(stats.rankedFilms, posters), // ratedPending says whether it may still be found
     takes: getTakes(stats.rankedFilms, posters),
     ratedPending: stats.rankedFilms.some((film) => posters[keyOf(film)] === undefined),
+    cinema: pickCinema(stats.credits, posters),
+    cinemaPending: stats.credits.some((film) => posters[keyOf(film)] === undefined),
     rewatches: {
       ...stats.rewatches,
       films: stats.rewatches.films.map(addOrPending),

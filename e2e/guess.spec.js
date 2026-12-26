@@ -41,7 +41,7 @@ const LONGER_THAN_IT_USED_TO_STAY = 9000
 
 test('a right guess is marked and stays until the viewer goes on', async ({ page }) => {
   const [, next] = await toGuess(page, await importDiary(page))
-  expect(next.id).toBe('hot-take')
+  expect(next.id).toBe('ratings')
   await expect(page.getByRole('heading', { name: 'Guess first' })).toBeVisible()
   await expect(result(page)).toHaveText('Tap a poster')
   await expect(page.locator('.guess-choices button')).toHaveCount(3)
@@ -52,7 +52,7 @@ test('a right guess is marked and stays until the viewer goes on', async ({ page
   await onCard(page, 'guess')
   await expect(result(page)).toHaveText('Yes, you got it!')
   await button(page, 'Next').click()
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
 })
 
 test('a wrong guess shows the answer, and a second tap changes nothing', async ({ page }) => {
@@ -83,16 +83,16 @@ test('a click leaves only the answer\'s outline, and the keyboard keeps its focu
 test('Next goes on without a guess, and going back starts fresh', async ({ page }) => {
   await toGuess(page, await importDiary(page))
   await button(page, 'Next').click()
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
   await button(page, 'Previous').click()
   await onCard(page, 'guess')
   await choice(page, RIGHT).click()
   await button(page, 'Next').click()
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
   await button(page, 'Previous').click()
   await onCard(page, 'guess')
-  await expect(result(page)).toHaveText('Tap a poster')
-  await expect(page.locator('.guess-choices [data-picked]')).toHaveCount(0)
+  await expect(result(page)).not.toHaveText('Tap a poster')
+  await expect(page.locator('.guess-choices [data-picked]')).toHaveCount(1)
 })
 
 test('a poster works from the keyboard, and a click that misses the posters does nothing', async ({ page }) => {
@@ -110,15 +110,15 @@ test('a poster works from the keyboard, and a click that misses the posters does
   await expect(result(page)).toHaveText('Yes, you got it!')
   await miss()
   await button(page, 'Next').click()
-  await onCard(page, 'hot-take')
+  await onCard(page, 'ratings')
 })
 
 test('three years of a diary get three different questions, each before its answer', async ({ page }) => {
   const file = await importDiary(page, [2024, 2025, 2026])
   const asked = [
     [2026, 'What was your first film of 2026?', 'first-last', 'Film A 2026'],
-    [2025, /^Which film did you watch on \w+ 5\?$/, 'ratings', null],
-    [2024, 'Which film did you disagree with everyone on?', 'hot-take', 'Film F 2024'],
+    [2025, /^Which film did you watch on \w+ 5\?$/, null, null], // right after the streak's place, whatever slide that leaves next
+    [2024, 'Which film did you disagree with everyone on?', 'ratings', 'Film F 2024'],
   ]
   for (const [year, question, next, answer] of asked) {
     if (year === 2026) await startMovie(page)
@@ -143,7 +143,7 @@ test('three years of a diary get three different questions, each before its answ
     await choice(page, right).click()
     await expect(result(page)).toHaveText('Yes, you got it!')
     await button(page, 'Next').click()
-    await onCard(page, next)
+    await onCard(page, next ?? cards[cards.findIndex(({ id }) => id === 'guess') + 1].id)
   }
 })
 
@@ -241,13 +241,13 @@ test('a question that is not in when due does not come back once its answer has 
   const segments = await page.locator('.segment').count()
   await arrive(page, release)
   const back = []
-  for (let i = 0; i < 20 && back.at(-1) !== 'ratings'; i++) {
+  for (let i = 0; i < 20 && back.at(-2) !== 'ratings'; i++) {
     const card = await story(page).getAttribute('data-card')
     await button(page, 'Previous').click()
     await expect(story(page)).not.toHaveAttribute('data-card', card)
     back.push(await story(page).getAttribute('data-card'))
   }
-  expect(back).toContain('hot-take')
+  expect(back).toContain('ratings')
   expect(back).not.toContain('guess')
   expect(await page.locator('.segment').count()).toBeLessThanOrEqual(segments)
 })

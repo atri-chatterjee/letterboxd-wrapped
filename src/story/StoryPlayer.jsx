@@ -1,11 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { answersShownBy, cardKey, getCards, getUnready, keepReached, passedKinds, placeGuess } from './cards.js'
+import { answersShownBy, cardKey, getCards, getUnready, keepReached, endsHours, passedKinds, placeGuess, placeHours } from './cards.js'
 import { preload } from '../data/images.js'
 import { loadAsked, saveAsked } from '../data/savedGuess.js'
 import { chooseGuess, getGuess, stillHolds } from './guess.js'
 import { getPeep } from './peeps.js'
+import { CINEMA_PHOTOS } from './cinemaPhotos.js'
 import Countdown from './Countdown.jsx'
+import { getTease } from './cardText.js'
+import { withFive } from './tickets.js'
+import Reveal from './Reveal.jsx'
+import { useArrived } from './useArrived.js'
 import IconButton from './IconButton.jsx'
 import { FADE_PACE, PACE, SLOW } from './pace.js'
 import { DESIGNS } from './designs/index.js'
@@ -18,6 +23,8 @@ import { usePhone, useSwipe } from './useSwipe.js'
 
 // Every story begins with these. The opening shows only the year, so it can play before the films are known.
 const FIRST_CARDS = [{ id: 'opening' }, { id: 'total' }]
+
+const SKIPPED = 'skipped' // the hours' place when the running times came too late
 
 // How a card comes and goes. With a `step`, on a phone, the two move together like one page, `rest` px of
 // the way being left after the finger; without one they fade.
@@ -32,40 +39,68 @@ const CARD_MOVES = {
  * One year's story; give each year its own `key`, so nothing carries over from the last one.
  * `stats` is null until the films are settled. onSettle asks for that at once, when a card needs them.
  */
-export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear, onForget }) {
+export default function StoryPlayer({ year, otherYears, stats: latest, onSettle, onYear, onForget }) {
+  // The five top films the viewer has been shown. Every slide after goes by them (see withFive).
+  const [five, setFive] = useState(null)
+  const stats = useMemo(() => withFive(latest, five), [latest, five])
+  const showFive = (films) => {
+    if (films.length >= 3) setFive((now) => now ?? films.map(({ rank, ...film }) => film))
+  }
   // Settled together with the films, so the progress bar never changes once it shows.
   const [settledCards, setSettledCards] = useState(null)
   if (stats && !settledCards) setSettledCards(getCards(stats))
   // How far the story has got: cards up to there keep their places (see keepReached).
   const reached = useRef({ cards: [], count: 0 })
+  // Where the hours go: the cardKey of the card they follow, or SKIPPED. Null until that is settled, once a play.
+  const hoursPlace = useRef(null)
   // The questions whose answer has been on screen. It only grows, until the story is played again.
   const seen = useRef(new Set())
   // The guess card's choices are taken as it opens, and stay. From then on it is the one question of this
   // play, so going back asks it again. Playing again asks the next one.
   const [last, setLast] = useState(loadAsked) // as it was when this play began
-  const [opened, setOpened] = useState(null) // { run, ask, guess }
+  const [opened, setOpened] = useState(null) // { run, ask, guess, picked }
   // Only the guess card is still open to change: a question that can't be asked yet gives way to another.
   const before = reached.current.cards.slice(0, reached.current.count)
   const passed = [...passedKinds(before), ...seen.current]
-  const listed = settledCards ? placeGuess(settledCards, opened?.ask ?? chooseGuess(stats, passed, last.kind)) : FIRST_CARDS
+  // Once the running times are in, the hours are the next card after the one on screen.
+  const here = reached.current.cards[reached.current.count - 1]
+  const place = hoursPlace.current ?? (stats?.hours && here ? (here.id === 'opening' ? 'total' : cardKey(here)) : null)
+  const listed = settledCards ? placeHours(placeGuess(settledCards, opened?.ask ?? chooseGuess(stats, passed, last.kind)), place === SKIPPED ? null : place) : FIRST_CARDS
   const cards = keepReached(reached.current.cards, reached.current.count, listed)
   // Fetched as soon as the type is settled, so it's there when its slide comes up.
   const peep = getPeep(stats?.moviegoerType)
   useEffect(() => {
     if (peep) preload(peep, () => {})
   }, [peep])
+  // The same for the cinema's photo, the one this year shows.
+  const photo = CINEMA_PHOTOS[stats?.cinema?.id]?.src
+  useEffect(() => {
+    if (photo) preload(photo, () => {})
+  }, [photo])
   const reducedMotion = useReducedMotion()
+  const teased = useRef(new Set()) // the slides whose teaser has had its turn this play
   // Closing goes to the summary. The films are settled in the same update, so its place among the cards is known.
   const close = (finish) => {
     onSettle()
     finish()
   }
   // A card whose lookup still isn't in is passed over when it's due.
-  const getSkipped = () => (stats ? getUnready(cards, stats, opened?.ask, seen.current) : null)
+  const getSkipped = () => {
+    if (!stats) return null
+    const unready = getUnready(cards, stats, opened?.ask, seen.current)
+    return hoursPlace.current === SKIPPED ? [...unready, cards.findIndex(({ id }) => id === 'hours')] : unready
+  }
+  // Set below, once it is known whether the card on screen has shown everything.
+  const held = useRef(false)
+  const isHeld = useCallback(() => held.current, [])
   const { index, run, stepped, go, begin, restart, finish, onClick } =
-    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped)
+    usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped, isHeld)
   useLayoutEffect(() => {
     reached.current = { cards, count: index + 1 }
+    // The hours stay where they were first put past the films watched, or out, for the rest of this play.
+    if (stats?.hours) {
+      if (index > 1) hoursPlace.current ??= place
+    } else if (cards[index] && endsHours(cards[index])) hoursPlace.current ??= SKIPPED
     for (const ask of answersShownBy(cards[index]?.id)) seen.current.add(ask)
   })
   // Before anything is painted, so a card never shows without its films.
@@ -77,7 +112,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
     const { ask } = cards[index]
     const same = opened?.ask === ask && opened.guess && stillHolds(stats, opened.guess)
     const guess = same ? opened.guess : getGuess(stats, ask, last.date)
-    setOpened({ run, ask: guess ? ask : opened?.ask, guess })
+    // An answer already given stays with its question.
+    setOpened({ run, ask: guess ? ask : opened?.ask, guess, picked: same ? opened.picked : null })
   }
   // Only a question that has been on screen counts as asked.
   const asked = guessing && opened?.run === run ? opened.guess : null
@@ -100,7 +136,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
     cards.forEach((card, i) => { card.inert = i < cards.length - 1 })
   }, [run])
   useSwipe(root, phone, (step, moved) => {
-    if (step > 0 ? index === cards.length - 1 : index <= 0) return false
+    if (step > 0 ? index === cards.length - 1 || held.current : index <= 0) return false
     released.current = moved
     go(step)
     return true
@@ -124,6 +160,9 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
       onRestart={() => {
         // A new play: nothing is reached or seen yet, and the next question takes its turn.
         seen.current.clear()
+        teased.current.clear()
+        hoursPlace.current = null
+        setFive(null)
         reached.current = { cards: [], count: 0 }
         setOpened(null)
         setLast(loadAsked())
@@ -133,7 +172,19 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
       onForget={onForget}
     />
   )
+  // A card gone back to is already finished; the countdown, the last card and a missed guess have nothing to wait for.
+  // On the films watched, the running times too, so the hours can come right after (see placeHours). Not once
+  // the viewer has been further, when their place is settled, nor when they can't come.
+  const awaiting = useRef(false)
+  awaiting.current = card?.id === 'total' && stepped >= 0 && hoursPlace.current === null &&
+    Boolean(stats?.hoursComing) && stats.totalEntries >= 5 && navigator.onLine !== false
+  const atOnce = stepped < 0 || counting || isLast || missed || (reducedMotion && !awaiting.current)
+  const arrivedAll = useArrived(root, run, atOnce, awaiting)
+  held.current = !arrivedAll
   const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
+  const tease = Design && stats ? getTease(card.id, stats) : null
+  const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} finished={finished} onShow={showFive}
+    guess={opened?.guess} picked={opened?.picked} onPick={(picked) => setOpened((now) => ({ ...now, picked }))} />
 
   return (
     <div
@@ -142,8 +193,8 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
       data-swipe={phone || undefined}
       data-card={card?.id}
       style={timing}
-      // A missed tap on a poster must not turn the page, so the guess slide has no click areas.
-      onClick={phone || card?.id === 'guess' ? undefined : onClick}
+      // A missed tap on a poster or a ticket must not turn the page, so those slides have no click areas.
+      onClick={phone || card?.id === 'guess' || card?.id === 'tickets' ? undefined : onClick}
       onContextMenu={(event) => {
         if (event.target.tagName !== 'IMG' || !isLast) event.preventDefault() // the summary can be saved this way too
       }}
@@ -166,6 +217,7 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
         <AnimatePresence mode={slide ? 'sync' : 'wait'} custom={moves}>
           <motion.section
             key={run} // a new one at every move, so going back quickly never finds the old one still there
+            data-run={run}
             className={`card card-${card?.id ?? 'countdown'}`}
             style={timing} // its own copy, so the zoom doesn't jump while fading out
             custom={moves}
@@ -174,10 +226,13 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
             animate="here"
             exit="gone"
             // Its animations wait until it has arrived.
+            data-back={stepped < 0 || undefined} // what was seen before is already in place
             data-settling={slide && arrived !== run ? '' : undefined}
             onAnimationComplete={(name) => { if (name === 'here') setArrived(run) }}
           >
-            {counting ? <Countdown onDone={begin} /> : Design && <Design stats={stats ?? { year }} image={image} actions={actions} guess={opened?.guess} />}
+            {counting ? <Countdown onDone={begin} /> : Design && (tease
+              ? <Reveal id={card.id} line={tease} seen={teased.current} still={reducedMotion} back={stepped < 0}>{draw}</Reveal>
+              : draw())}
           </motion.section>
         </AnimatePresence>
       </main>
@@ -189,14 +244,14 @@ export default function StoryPlayer({ year, otherYears, stats, onSettle, onYear,
           {!isLast && (
             <span className="swipe-next" data-hint={card?.id === 'opening' || undefined}>
               {card?.id === 'opening' && <span className="swipe-words" aria-hidden="true">Swipe up</span>}
-              <IconButton label="Next slide" onClick={() => press(1)} />
+              <IconButton label="Next slide" onClick={() => press(1)} aria-disabled={!arrivedAll || undefined} />
             </span>
           )}
         </footer>
       ) : !isLast && ( // the last card brings its own buttons
         <footer className="bar story-bottom">
           <IconButton label="Previous" edge="left" className="step-button" onClick={() => go(-1)} disabled={index <= 0} />
-          <IconButton label="Next" edge="right" className={card?.id === 'opening' ? 'step-button nudge' : 'step-button'} onClick={() => go(1)} />
+          <IconButton label="Next" edge="right" className={card?.id === 'opening' ? 'step-button nudge' : 'step-button'} onClick={() => go(1)} aria-disabled={!arrivedAll || undefined} />
         </footer>
       )}
     </div>
