@@ -65,7 +65,7 @@ for (const [name, viewport] of [['upright', { width: 390, height: 664 }], ['on i
       await onCard(page, third.id)
     })
 
-    test('has only the down arrow on the last page, clear of everything on it', async ({ page }) => {
+    test('has only the up arrow on the last page, clear of everything on it', async ({ page }) => {
       await importZip(page)
       await startMovie(page)
       await closeToLastPage(page)
@@ -114,4 +114,52 @@ test('a computer has no swipe hint, only a nudge on the first Next', async ({ pa
   }
   await button(page, 'Next').click()
   await expect(button(page, 'Next')).toHaveCSS('animation-name', 'none')
+})
+
+/** Which way an arrow points, from where its middle point is against its ends. */
+const points = (icon) => icon.locator('path').evaluate((path) => {
+  const at = (part) => path.getPointAtLength(path.getTotalLength() * part)
+  const [start, tip, end] = [at(0), at(0.5), at(1)]
+  const x = tip.x - (start.x + end.x) / 2
+  const y = tip.y - (start.y + end.y) / 2
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left'
+  return y > 0 ? 'down' : 'up'
+})
+
+test('the arrows point the way the story goes: down and up on phones, right and left elsewhere', async ({ page, isMobile }) => {
+  await importZip(page)
+  await startMovie(page)
+  if (!isMobile) {
+    await expect(page.locator('.swipe-words')).toHaveCount(0)
+    expect(await points(button(page, 'Next'))).toBe('right')
+    await button(page, 'Next').click() // the first slide has no Previous
+    await onCard(page, 'total')
+    expect(await points(button(page, 'Previous'))).toBe('left')
+    return
+  }
+  const next = page.getByRole('button', { name: 'Next slide' })
+  expect(await points(next)).toBe('down')
+  // The words rise, with no arrow of their own; the button under them stays still.
+  await expect(page.locator('.swipe-words')).toHaveText('Swipe up')
+  await expect(page.locator('.swipe-words svg')).toHaveCount(0)
+  await expect(page.locator('.swipe-words')).toHaveCSS('animation-name', 'cut-in, nudge-up')
+  const middle = async (locator) => { const { x, width } = await locator.boundingBox(); return x + width / 2 }
+  expect(Math.abs(await middle(page.locator('.swipe-words')) - await middle(next))).toBeLessThanOrEqual(1)
+  for (const still of [next, page.locator('.swipe-next')]) await expect(still).toHaveCSS('animation-name', 'none')
+  await next.click()
+  await onCard(page, 'total')
+  await expect(page.locator('.card')).toHaveCount(1)
+  const previous = page.getByRole('button', { name: 'Previous slide' })
+  expect(await points(previous)).toBe('up')
+  expect(await points(next)).toBe('down')
+  await closeToLastPage(page)
+  expect(await points(previous)).toBe('up')
+})
+
+test('with reduced motion the swipe words are still', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await importZip(page)
+  await button(page, 'Start the movie').click()
+  await expect(page.locator('.swipe-words')).toHaveCSS('animation-name', 'none')
 })

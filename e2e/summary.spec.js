@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import JSZip from 'jszip'
 import { button, closeToLastPage, expect, importZip, onCard, startMovie, test } from './helpers.js'
 
 const lastPage = async (page, options) => {
@@ -106,5 +107,39 @@ test('the last page has no headline: the picture and its buttons sit in the midd
       await page.waitForTimeout(1200)
       await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-last-${at}.png` })
     }
+  }
+})
+
+/** A made-up year with March and June level, and Saturdays and Sundays. */
+async function tiedDiary() {
+  const zip = new JSZip()
+  const rows = ['03-01', '03-02', '03-09', '06-07', '06-08', '06-14'].map((day, i) => `2025-${day},Made Up ${i},2025,https://boxd.it/s${i},4,,,2025-${day}`)
+  zip.file('diary.csv', ['Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date', ...rows].join('\n'))
+  return { name: 'made-up-export.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) }
+}
+
+test('a tied month and day are both on the last page and in the picture, and said in full', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 402, height: 700 })
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(await tiedDiary())
+  await startMovie(page)
+  await closeToLastPage(page)
+  await expect(button(page, 'Share')).toBeEnabled({ timeout: 20_000 })
+  const picture = page.locator('.one-sheet img')
+  await expect(picture).toHaveAttribute('alt', /Saturday and Sunday favorite day, March and June busiest month\./)
+  // The longest values fit their half of the picture: at full size, or a little smaller, never cut short.
+  const widths = await page.evaluate(async () => {
+    await document.fonts.load('400 48px "Young Serif"', 'SepNovWedThuSeptemberWednesday&')
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '400 48px "Young Serif", serif' // the smallest fitText goes
+    return ['Sep & Nov', 'Wed & Thu', 'Wednesday', 'September'].map((value) => ctx.measureText(value).width)
+  })
+  for (const width of widths) expect(width).toBeLessThanOrEqual(1080 / 2 - 72 - 24)
+  if (process.env.SHOTS) {
+    const at = isMobile ? '402x700' : '1440x900'
+    await page.waitForTimeout(2000)
+    await page.screenshot({ path: `${process.env.SHOTS}/last-${at}.png` })
+    const data = await picture.evaluate(async (image) => [...new Uint8Array(await (await fetch(image.src)).arrayBuffer())])
+    await writeFile(`${process.env.SHOTS}/picture-${at}.png`, Buffer.from(data))
   }
 })

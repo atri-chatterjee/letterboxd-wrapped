@@ -143,6 +143,7 @@ button:disabled { cursor: default; }
 .fill[data-full='true'] { transform: none; }
 .fill[data-current='true'] { background: var(--green); }
 .story-controls { display: flex; justify-content: space-between; }
+.replay { display: flex; justify-content: flex-end; min-width: 2.75rem; }
 .story-bottom { display: flex; align-items: center; justify-content: center; gap: 2rem; padding-bottom: env(safe-area-inset-bottom); }
 .story-bottom .step-button { flex: none; }
 .story-bottom .step-button:first-child { margin-right: auto; }
@@ -172,13 +173,12 @@ html:has(.story[data-swipe]), html:has(.story[data-swipe]) body { overscroll-beh
 .card[data-settling] *, .card[data-settling]::before, .card[data-settling]::after { animation-play-state: paused !important; }
 
 /* The first slide shows the way on, once its opening is over. */
-.swipe-words { animation: cut-in 0.4s ease-out 2.2s both; }
-.swipe-next[data-hint] { animation: nudge-up 2.4s ease-in-out 2.2s infinite; }
+.swipe-words { animation: cut-in 0.4s ease-out 2.2s both, nudge-up 2.4s ease-in-out 2.2s infinite; }
 .icon-button.nudge { animation: nudge-right 2.4s ease-in-out 2.2s infinite; }
 @keyframes nudge-up { 0%, 50%, 100% { translate: 0 0; } 70% { translate: 0 -0.5rem; } }
 @keyframes nudge-right { 0%, 50%, 100% { translate: 0 0; } 70% { translate: 0.375rem 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .swipe-words, .swipe-next[data-hint], .icon-button.nudge { animation: none; }
+  .swipe-words, .icon-button.nudge { animation: none; }
 }
 
 /* A slide's teaser: one short line, which gives way to the slide by itself. */

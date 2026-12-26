@@ -58,6 +58,10 @@ describe('a persona per year', () => {
     expect(settleType(stats, null, taken, DONE).type.id).toBe('steady-regular')
   })
 
+  it('shows a renamed persona under its new name, however it was saved', () => {
+    store.set(KEY, JSON.stringify({ version: 1, years: { 2025: { id: 'final-girl', name: 'The Final Girl', rule: 'Made up' } } }))
+    expect(loadTypes()[2025]).toEqual({ id: 'final-girl', name: 'The Horror Hound', rule: 'Made up' })
+  })
   it('ignores damaged saves and personas that no longer exist', () => {
     store.set(KEY, JSON.stringify({ version: 1, years: { 2023: { id: 'gone', rule: 'x' }, 2024: null, 2025: { id: 'meet-cute', rule: 'r' } } }))
     expect(loadTypes()).toEqual({ 2025: { id: 'meet-cute', name: 'The Meet-Cute', rule: 'r' } })

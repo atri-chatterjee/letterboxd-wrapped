@@ -26,7 +26,7 @@ const quickest = (f) => {
 export const FILM_TYPES = [
   // Release years
   share({ id: 'opening-nighter', name: 'The Opening Nighter', of: dated, is: (film, f) => film.released === f.year, from: 0.5, min: 5, rule: (p, count, total, f) => `${p} of your films came out in ${f.year}` }),
-  share({ id: 'fashionably-late', name: 'The Fashionably Late', of: dated, is: (film, f) => film.released === f.year - 1, from: 0.24, min: 5, rule: (p, count, total, f) => `${p} of your films came out in ${f.year - 1}` }),
+  share({ id: 'fashionably-late', name: 'The Catch-Up Viewer', of: dated, is: (film, f) => film.released === f.year - 1, from: 0.24, min: 5, rule: (p, count, total, f) => `${p} of your films came out in ${f.year - 1}` }),
   decade('new-waver', 'The New Waver', 1960, 0.1),
 
   // Rewatches
@@ -35,7 +35,7 @@ export const FILM_TYPES = [
     rule: (_, __, f) => `${percent(f.rewatches, f.entries.length)} of your films were rewatches`,
   }),
   amount({
-    id: 'no-encores', name: 'The No Encores', value: (f) => (f.rewatches ? null : f.entries.length), from: 60,
+    id: 'no-encores', name: 'The One-Time Watcher', value: (f) => (f.rewatches ? null : f.entries.length), from: 60,
     rule: (n) => `You logged ${n} films without a single rewatch`,
   }),
   amount({
@@ -44,6 +44,6 @@ export const FILM_TYPES = [
   }),
 
   // Titles
-  title({ id: 'punctuator', name: 'The Exclamation Point', matches: (t) => /[!?]/.test(t), from: 0.04, min: 3, rule: (_, n) => `${n} of your films had a "!" or "?" in the title` }),
-  title({ id: 'title-zoologist', name: 'The Title Zoologist', matches: (t) => ANIMAL.test(t), from: 0.06, min: 3, rule: (_, n) => `${n} of your films had an animal in the title` }),
+  title({ id: 'punctuator', name: 'The Punctuation Fan', matches: (t) => /[!?]/.test(t), from: 0.04, min: 3, rule: (_, n) => `${n} of your films had a "!" or "?" in the title` }),
+  title({ id: 'title-zoologist', name: 'The Zookeeper', matches: (t) => ANIMAL.test(t), from: 0.06, min: 3, rule: (_, n) => `${n} of your films had an animal in the title` }),
 ]
