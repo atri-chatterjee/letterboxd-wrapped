@@ -32,10 +32,20 @@ jobs:
       # The same build as `buildCommand` in vercel.json. Change both together.
       - run: POSTERS_API=1 npm run build
 
+  # One job for each project in e2e/playwright.config.js, side by side. A new project needs a line here.
   browser:
-    name: Browser tests
+    name: Browser tests (${{ matrix.project }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop
+            browsers: chromium
+          # The real-finger swipe tests run in this project, on Chromium.
+          - project: phone
+            browsers: chromium webkit
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,13 +55,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps ${{ matrix.browsers }}
+      # Playwright stops itself before the job's limit does, so there is still a report to upload.
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --global-timeout=2100000
       # Every diary, poster and key in these tests is made up.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: failure() || cancelled()
         with:
-          name: browser-test-report
+          name: browser-test-report-${{ matrix.project }}
           path: e2e/report/
           retention-days: 3
           if-no-files-found: ignore

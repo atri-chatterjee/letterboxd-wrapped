@@ -56,7 +56,7 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 | Command | What it does |
 | --- | --- |
 | `make test` | Runs the tests |
-| `npm run test:e2e` | Plays the app in Chromium and WebKit with made-up data, in about 2 minutes. First time: `npx playwright install chromium webkit` |
+| `npm run test:e2e` | Plays the app in Chromium and WebKit with made-up data, in about 20 minutes. First time: `npx playwright install chromium webkit` |
 | `make stats YEAR=2025` | Prints a year's stats from an export ZIP in the project folder (default: latest year) |
 | `make start PORT=5174` | Starts the app on another port |
 

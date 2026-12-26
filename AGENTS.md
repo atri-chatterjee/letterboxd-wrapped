@@ -10,12 +10,12 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 | `make start` / `make stop` | Dev server in the background at http://localhost:5173 (`PORT=5174` to change) |
 | `npm run dev` | Dev server in the foreground |
 | `npm test` or `make test` | Vitest, in `tests/` |
-| `npm run test:e2e` | Playwright, in `e2e/`, several minutes (walks wait for each slide). First time: `npx playwright install chromium webkit` |
+| `npm run test:e2e` | Playwright, in `e2e/`, about 20 minutes (walks wait for each slide). First time: `npx playwright install chromium webkit` |
 | `npm run test:load` | Many users looking up posters at once, against a pretend TMDB on this computer, about 3 minutes. Not part of `npm test` |
 | `npm run build` | Build to `dist/` |
 
 - Vite allows one dev server per project folder. If one is already running, use it, or test a build with `npm run preview`.
-- `.github/workflows/test.yml` runs `npm test`, the Vercel build and `npm run test:e2e` on every pull request and on pushes to `main`. It holds a copy of the build command in `vercel.json`, and needs no secrets or `.env`. Keep it that way: the repo is public.
+- `.github/workflows/test.yml` runs `npm test`, the Vercel build and the browser tests on every pull request and on pushes to `main`. The browser tests are two jobs side by side, one for each Playwright project (desktop and phone), each stopped after 35 minutes of testing (40 for the job); a new project needs adding there. It holds a copy of the build command in `vercel.json`, and needs no secrets or `.env`. Keep it that way: the repo is public.
 - A plain build has no posters, director and actor slide, hours slide, countries slide, hottest take or cinema slide. Vercel builds with `POSTERS_API=1` (see `vercel.json`).
 - `make stats` reads a real export ZIP in the project folder and prints it. Don't run it.
 
