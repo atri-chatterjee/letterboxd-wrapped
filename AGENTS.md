@@ -33,6 +33,7 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 - `src/stats/`: `getStats.js` (pure), the hottest take (`hotTake.js`), the cinema (`cinema.js`), countries (`countries.js`), personas (`types/`, `moviegoerType.js`, `settleType.js`).
 - `src/data/`: reading the export, poster answers, film details (directors, running time, cast, countries: `directors.js`, `useDirector.js`), and what is saved in the browser.
 - `server/tmdb.js`: matches films on TMDB, keeping up to 50,000 answers in memory. `server/specials.js`: whether a film is a comedy or TV special. `server/country.js`: the one country a film counts for. `server/postersPlugin.js`: `/api/posters` on the dev server. `api/posters.js`: the same on Vercel.
+- The preview of a shared link: the tags in `index.html` (they hold the live address, https://www.lbwrap.com, so change them if it moves) and the picture `public/share.jpg`, 1200x630, under 300 KB: the first page with "Start the movie", from a made-up diary, in a 600x315 window at double size, with the name as plain text in place of Letterboxd's logo (the owner's choice; the page itself keeps the logo). Replacing that file is enough to change the picture.
 - `vercel.json`: the build, the function, and the security headers on every page (no full content security policy).
 - `scripts/calibrate-types.js`: run `npm run calibrate-types` after changing a persona.
 
