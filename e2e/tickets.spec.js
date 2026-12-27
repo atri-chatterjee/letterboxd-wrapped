@@ -1,4 +1,4 @@
-import { button, closeToLastPage, expect, expectedCards, importZip, goNext, onCard, startMovie, test } from './helpers.js'
+import { ARRIVAL, button, closeToLastPage, expect, expectedCards, importZip, goNext, onCard, startMovie, test } from './helpers.js'
 
 const shot = async (page, name, size) => {
   if (!process.env.SHOTS) return
@@ -516,7 +516,7 @@ test('rewatches are teased first, unless motion is reduced', async ({ page }) =>
   await goTo(page, cards, 'rewatches')
   await expect(page.locator('.tease')).toHaveText("One film wouldn't let you go.")
   await expect(page.locator('.rewatched')).toHaveCount(0)
-  await expect(page.locator('.rewatched')).toBeVisible({ timeout: 8000 })
+  await expect(page.locator('.rewatched')).toBeVisible(ARRIVAL)
   await expect(page.locator('.tease')).toHaveCount(0)
 })
 

@@ -86,6 +86,9 @@ export async function onCard(page, id, options) {
 // On phones the story's arrows are called "Next slide" and "Previous slide".
 export const button = (page, name) => page.getByRole('button', /^(Next|Previous)$/.test(name) ? { name: new RegExp(`^${name}( slide)?$`) } : { name, exact: true })
 
+/** For what comes by itself in a few seconds. The app holds Next about 8 at most; a slow computer needs more than the usual 5. */
+export const ARRIVAL = { timeout: 15_000 }
+
 /** Until the slide has shown everything: keys, clicks and swipes are ignored going forward until then. A click on Next waits by itself. */
 export const ready = (page) => expect(page.locator('.story-bottom [aria-disabled]')).toHaveCount(0, { timeout: 30_000 }) // the credits roll takes up to about 20 seconds
 
@@ -93,7 +96,7 @@ export const ready = (page) => expect(page.locator('.story-bottom [aria-disabled
 export async function openTickets(page) {
   if (await story(page).getAttribute('data-card') !== 'tickets') return
   const tickets = page.locator('.card .tickets')
-  await expect(tickets).toHaveCount(1) // after the teaser
+  await expect(tickets).toHaveCount(1, ARRIVAL) // after the teaser
   await expect(async () => {
     // Looked and clicked in one step: once all are open, a click on the slide goes back or on.
     await page.locator('.card').evaluate((card) => card.querySelector('.tickets[data-waiting]') && card.click())

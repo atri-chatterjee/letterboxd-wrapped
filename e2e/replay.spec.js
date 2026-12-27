@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, goNext, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
+import { ARRIVAL, button, expect, expectedCards, goNext, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 test.beforeEach(async ({ page, isMobile }) => {
   if (isMobile) await page.setViewportSize({ width: 402, height: 700 })
@@ -118,7 +118,7 @@ test('the tickets close again, with the same five, and Replay waits until all ar
   await shot(page, isMobile, 'tickets-open')
   await replay(page).click()
   await expect(page.locator('.tease')).toBeVisible()
-  await expect(page.locator('.tease')).toHaveCount(0)
+  await expect(page.locator('.tease')).toHaveCount(0, ARRIVAL)
   await expect(replay(page)).toBeVisible()
   await expect(next).toHaveAttribute('aria-disabled', 'true') // off again
   await expect(page.locator('.ticket')).toHaveCount(0) // the tap on Replay opened nothing
