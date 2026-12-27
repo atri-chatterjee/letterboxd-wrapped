@@ -1,11 +1,11 @@
 import JSZip from 'jszip'
-import { button, expect, expectedCards, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, story, test } from './helpers.js'
 
 test('a reload keeps the import, also in the middle of the movie', async ({ page }) => {
   const [, second] = await expectedCards(await importZip(page))
   await page.reload()
   await startMovie(page)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, second.id)
   await page.reload()
   await expect(button(page, 'Start the movie')).toBeVisible()

@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, expect, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, goNext, onCard, startMovie, story, test } from './helpers.js'
 
 const LONG = 'Bartholomew-Featherstonehaugh Maximiliana Longname'
 const LONG_TITLE = 'The Extraordinarily Long and Winding Account of the Salt Orchard Keeper and Every Summer After'
@@ -39,7 +39,7 @@ async function toQuestion(page, last, { title, name = (n) => ['Ada Ames', 'Bo Be
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   for (let i = 0; i < 20 && (await story(page).getAttribute('data-card')) !== 'guess'; i++) {
     const card = await story(page).getAttribute('data-card')
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(story(page)).not.toHaveAttribute('data-card', card)
   }
   await onCard(page, 'guess')

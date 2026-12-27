@@ -9,6 +9,8 @@ const box = async (locator) => locator.boundingBox()
 test.beforeEach(async ({ page, context }) => {
   await context.route('https://letterboxd.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'pretend export' }))
   await page.goto('/')
+  // The app can draw after the page has "loaded"; a file dropped before then has nothing to take it.
+  await expect(link(page, 'Get my data')).toBeVisible()
 })
 
 async function opensExport(page, context, control, url) {
@@ -52,6 +54,19 @@ test('"I already have my data" goes to "Import" by keyboard', async ({ page }) =
   await page.keyboard.press('Enter')
   await expect(button(page, 'Import')).toBeFocused()
   await expect(page.getByText('On Letterboxd, tap “Export your data”.')).toBeHidden()
+})
+
+test('a dropped file is taken from the moment the page shows', async ({ page }) => {
+  // Asks as soon as the buttons are in the page, before anything else can run.
+  await page.addInitScript(() => {
+    new MutationObserver((_, watch) => {
+      if (!document.querySelector('.lobby-actions')) return
+      watch.disconnect()
+      window.takenAtOnce = !window.dispatchEvent(new DragEvent('dragover', { cancelable: true }))
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => window.takenAtOnce)).toBe(true)
 })
 
 test('a wrong file dropped on the first step leaves "Import" with the reason', async ({ page }) => {

@@ -42,15 +42,14 @@ function getSizes({ width, height }, count) {
  *
  * The player hands over every tap on the screen through `tap`: it returns false once all are open, when a tap
  * is the story's again. A tap while something is still moving is ignored, so a double tap counts once.
- * `onState(busy, midway)` says while something moves, so the story can't go on, and from the tear until all
- * are open.
+ * `onState(closed, midway)` says whether any is still to be seen (until then the story can't go on), and
+ * whether they are part way: from the tear until all are open.
  */
 export default function Tickets({ stats, finished, onShow, tap, onState }) {
   // The five can still change while the pack is shut, as it shows none of them. Tearing it settles them.
   const [tickets, setTickets] = useState(() => getTickets(stats))
   const count = tickets.length
   const [{ torn, turned }, setStage] = useState(() => (finished ? { torn: true, turned: count } : SEALED))
-  const [moving, setMoving] = useState(null) // { ms } while the pack tears or a ticket turns
   const [burst, setBurst] = useState(false) // while number 1 is making its entrance
   const reducedMotion = useReducedMotion()
   const [area, box] = useBox()
@@ -61,9 +60,8 @@ export default function Tickets({ stats, finished, onShow, tap, onState }) {
     if (finished) onShow(tickets)
   }, [])
   /** Takes no tap for `ms`. With reduced motion nothing moves, and the pause only stops a double tap. */
-  const hold = (ms, still) => {
+  const hold = (ms, still = ms) => {
     freeAt.current = performance.now() + (reducedMotion ? still : ms)
-    if (!reducedMotion) setMoving({ ms })
   }
   const tear = () => {
     const now = getTickets(stats)
@@ -78,14 +76,9 @@ export default function Tickets({ stats, finished, onShow, tap, onState }) {
 
   const turn = () => {
     setStage((stage) => ({ ...stage, turned: turned + 1 }))
-    hold(TURN, TURN)
+    hold(TURN)
     if (next === 1 && !reducedMotion) setBurst(true)
   }
-  useEffect(() => {
-    if (!moving) return
-    const timer = setTimeout(() => setMoving(null), moving.ms)
-    return () => clearTimeout(timer)
-  }, [moving])
   // In case the end of the entrance goes unheard, as it can in a hidden tab.
   useEffect(() => {
     if (!burst) return
@@ -93,10 +86,11 @@ export default function Tickets({ stats, finished, onShow, tap, onState }) {
     return () => clearTimeout(timer)
   }, [burst])
 
-  const busy = moving !== null || burst
   const open = torn && turned === count && !burst
+  const closed = count > 0 && !open // with no tickets there is nothing to wait for
   const midway = torn && !open && !finished
-  useEffect(() => onState(busy, midway), [busy, midway])
+  // Before anything is painted, so Next never shows as on.
+  useLayoutEffect(() => onState(closed, midway), [closed, midway])
 
   const press = () => {
     if (burst || performance.now() < freeAt.current) return true

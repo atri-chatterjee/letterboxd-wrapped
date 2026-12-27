@@ -1,4 +1,4 @@
-import { button, closeToLastPage, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, importZip, goNext, onCard, startMovie, test } from './helpers.js'
 
 const shot = async (page, name, size) => {
   if (!process.env.SHOTS) return
@@ -195,13 +195,13 @@ test('a double tap counts once, wherever it lands, and nothing turns by itself',
   await startMovie(page)
   await goTo(page, cards, 'tickets')
   await page.getByRole('button', { name: /^Tear open/ }).waitFor()
-  await expect(next(page)).not.toHaveAttribute('aria-disabled') // the sealed pack can be passed by
+  await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
   const { width, height } = page.viewportSize()
   await page.mouse.dblclick(width / 2, height / 2)
   await page.waitForTimeout(1500)
   await expect(page.locator('.ticket')).toHaveCount(5)
   await expect(turned(page)).toHaveCount(0)
-  await expect(next(page)).not.toHaveAttribute('aria-disabled')
+  await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
   const box = await page.locator('.ticket[data-rank="1"]').boundingBox() // not its turn
   const onNumberOne = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await onNumberOne()
@@ -233,23 +233,78 @@ test('taps 420 ms apart all count, and ones while a ticket turns do not', async 
   await expect(turned(page)).toHaveCount(4)
 })
 
-test('Next is off only while something moves', async ({ page }) => {
+/** Notes each time Next changes between off and on, from now. */
+const watchNext = (page) => page.evaluate(() => {
+  const button = [...document.querySelectorAll('.story-bottom button')].find((b) => b.ariaLabel.startsWith('Next'))
+  window.changes = []
+  new MutationObserver(() => window.changes.push({ on: !button.hasAttribute('aria-disabled'), turned: document.querySelectorAll('.ticket[data-turned]').length, burst: Boolean(document.querySelector('.ticket-burst')) }))
+    .observe(button, { attributes: true, attributeFilter: ['aria-disabled'] })
+})
+
+test('Next is off from the start until number 1 has settled, then comes on once', async ({ page, isMobile }) => {
+  const cards = await expectedCards(await importZip(page))
+  await startMovie(page)
+  await goTo(page, cards, 'tickets')
+  const off = () => expect(next(page)).toHaveAttribute('aria-disabled', 'true', { timeout: 0 })
+  await off() // as the slide opens, during the teaser
+  await watchNext(page)
+  await page.getByRole('button', { name: /^Tear open/ }).waitFor()
+  await page.waitForTimeout(9000) // longer than the limit on a slide that never finishes
+  await off()
+  const tryOn = async () => {
+    await page.keyboard.press('ArrowRight')
+    await next(page).click({ force: true })
+    if (isMobile) {
+      await page.evaluate(() => {
+        const target = document.querySelector('.card')
+        for (const [type, y] of [['touchstart', 500], ['touchmove', 300], ['touchmove', 100], ['touchend', 100]]) {
+          const touch = { clientX: 200, clientY: y }
+          const event = new Event(type, { bubbles: true, cancelable: true })
+          Object.defineProperties(event, { touches: { value: type === 'touchend' ? [] : [touch] }, changedTouches: { value: [touch] } })
+          target.dispatchEvent(event)
+        }
+      })
+    }
+    await page.waitForTimeout(450)
+    await onCard(page, 'tickets')
+  }
+  await tryOn()
+  await expect(page.locator('.ticket')).toHaveCount(0) // an early swipe or arrow opens nothing
+  await tear(page)
+  await off()
+  await tryOn()
+  for (let count = 1; count <= 4; count++) {
+    await turn(page, 6 - count, 6 - count)
+    await off()
+    await tryOn()
+    await expect(turned(page)).toHaveCount(count)
+  }
+  await tap(page)
+  await off() // number 1's burst
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  expect(await page.evaluate(() => window.changes)).toEqual([{ on: true, turned: 5, burst: false }])
+})
+
+test('Enter and Space on a dimmed Next open the tickets, then go on', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keys are for computers')
   const cards = await expectedCards(await importZip(page))
   await startMovie(page)
   await goTo(page, cards, 'tickets')
   await page.getByRole('button', { name: /^Tear open/ }).waitFor()
-  await tap(page)
-  await expect(next(page)).toHaveAttribute('aria-disabled', 'true') // tearing
-  await expect(next(page)).not.toHaveAttribute('aria-disabled')
-  for (let rank = 5; rank >= 1; rank--) {
-    await tap(page)
-    await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
-    await page.keyboard.press('ArrowRight')
-    await next(page).click({ force: true })
-    await onCard(page, 'tickets')
-    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 })
-    await expect(turned(page)).toHaveCount(6 - rank)
+  await next(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  await page.waitForTimeout(900)
+  for (let count = 1; count <= 5; count++) {
+    await page.keyboard.press(count % 2 ? ' ' : 'Enter')
+    await expect(turned(page)).toHaveCount(count)
+    await page.waitForTimeout(450)
   }
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await expect(next(page)).toBeFocused()
+  await onCard(page, 'tickets')
+  await page.keyboard.press('Enter')
+  await onCard(page, 'top-films')
 })
 
 test('once all are open a click on a computer goes on, and the left third back', async ({ page, isMobile }) => {
@@ -282,16 +337,20 @@ test('the bar, the arrows and X are not taps on the slide', async ({ page }) => 
   await onCard(page, cards[cards.findIndex((card) => card.id === 'tickets') - 1].id)
 })
 
-test('Next always works, and coming back shows the finished slide', async ({ page }) => {
+test('Back works over a closed pack, and a finished slide gone back to has Next on at once', async ({ page }) => {
   const cards = await expectedCards(await importZip(page))
   await startMovie(page)
   await goTo(page, cards, 'tickets')
   await expect(page.locator('.tease')).toBeVisible()
-  await button(page, 'Next').click() // during the teaser
+  await button(page, 'Previous').click() // during the teaser
+  await onCard(page, cards[cards.findIndex((card) => card.id === 'tickets') - 1].id)
+  await goNext(page)
+  await onCard(page, 'tickets')
+  await goNext(page) // opens them first
   await onCard(page, 'top-films')
   await button(page, 'Previous').click()
   await onCard(page, 'tickets')
-  await expect(page.locator('.tease')).toHaveCount(0)
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 0 })
   await expect(page.getByRole('button', { name: /^Tear open/ })).toHaveCount(0)
   await expect(page.locator('.ticket[data-turned]')).toHaveCount(5)
 })
@@ -341,7 +400,9 @@ test('the burst plays again after Play again, and not on the way back', async ({
     await toNumberOne(page, 5)
     await tap(page)
     await expect(page.locator('.ticket-stub')).toHaveCount(34)
-    await button(page, 'Next').click() // in the middle of it
+    await expect(next(page)).toHaveAttribute('aria-disabled', 'true') // in the middle of it
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+    await button(page, 'Next').click()
     await onCard(page, 'top-films')
     await button(page, 'Previous').click()
     await onCard(page, 'tickets')
@@ -466,7 +527,9 @@ test('reduced motion shows the answer at once', async ({ page }) => {
   await goTo(page, cards, 'tickets')
   await expect(page.locator('.tease')).toHaveCount(0)
   await tear(page)
-  await turn(page, 5, 1)
+  await turn(page, 5, 2)
+  await expect(next(page)).toHaveAttribute('aria-disabled', 'true')
+  await turn(page, 1, 1)
   await expect(page.locator('.ticket-burst')).toHaveCount(0)
-  await expect(next(page)).not.toHaveAttribute('aria-disabled')
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 500 })
 })

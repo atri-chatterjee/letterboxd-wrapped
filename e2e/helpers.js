@@ -89,6 +89,24 @@ export const button = (page, name) => page.getByRole('button', /^(Next|Previous)
 /** Until the slide has shown everything: keys, clicks and swipes are ignored going forward until then. A click on Next waits by itself. */
 export const ready = (page) => expect(page.locator('.story-bottom [aria-disabled]')).toHaveCount(0, { timeout: 30_000 }) // the credits roll takes up to about 20 seconds
 
+/** Opens the tickets if the story is on them and any is still closed: until then it can't go on. */
+export async function openTickets(page) {
+  if (await story(page).getAttribute('data-card') !== 'tickets') return
+  const tickets = page.locator('.card .tickets')
+  await expect(tickets).toHaveCount(1) // after the teaser
+  await expect(async () => {
+    // Looked and clicked in one step: once all are open, a click on the slide goes back or on.
+    await page.locator('.card').evaluate((card) => card.querySelector('.tickets[data-waiting]') && card.click())
+    await expect(page.locator('.tickets[data-waiting]')).toHaveCount(0, { timeout: 100 })
+  }).toPass({ intervals: [450], timeout: 30_000 })
+}
+
+/** Next, opening the tickets first if the story is on them. */
+export async function goNext(page) {
+  await openTickets(page)
+  await button(page, 'Next').click()
+}
+
 export async function importZip(page, options) {
   const file = await makeZip(options)
   await page.goto('/')

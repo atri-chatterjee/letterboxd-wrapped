@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, importZip, onCard, openTickets, startMovie, story, test } from './helpers.js'
 
 const next = (page) => button(page, 'Next')
 const off = (page) => expect(next(page)).toHaveAttribute('aria-disabled', 'true')
@@ -13,9 +13,11 @@ const isOff = async (page) => (await next(page).getAttribute('aria-disabled')) =
 async function goBefore(page, cards, id) {
   const at = cards.findIndex((card) => card.id === id)
   for (const card of cards.slice(1, at)) {
+    await openTickets(page)
     await next(page).click()
     await onCard(page, card.id)
   }
+  await openTickets(page)
   await on(page)
 }
 

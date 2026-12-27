@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, closeToLastPage, expect, expectedCards, onCard, startMovie, story, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, goNext, onCard, openTickets, startMovie, story, test } from './helpers.js'
 
 const choice = (page, name) => page.locator('.guess-choices button', { has: page.locator(`.poster-title:text-is("${name}")`) })
 const result = (page) => page.locator('.guess-said')
@@ -31,7 +31,7 @@ async function toGuess(page, file) {
   expect(at).toBeGreaterThan(0)
   await startMovie(page)
   for (const { id } of cards.slice(1, at + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
   }
   return cards.slice(at)
@@ -51,7 +51,7 @@ test('a right guess is marked and stays until the viewer goes on', async ({ page
   await page.waitForTimeout(LONGER_THAN_IT_USED_TO_STAY)
   await onCard(page, 'guess')
   await expect(result(page)).toHaveText('Yes, you got it!')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'ratings')
 })
 
@@ -82,12 +82,12 @@ test('a click leaves only the answer\'s outline, and the keyboard keeps its focu
 
 test('Next goes on without a guess, and going back starts fresh', async ({ page }) => {
   await toGuess(page, await importDiary(page))
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'ratings')
   await button(page, 'Previous').click()
   await onCard(page, 'guess')
   await choice(page, RIGHT).click()
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'ratings')
   await button(page, 'Previous').click()
   await onCard(page, 'guess')
@@ -109,7 +109,7 @@ test('a poster works from the keyboard, and a click that misses the posters does
   await page.keyboard.press('Space')
   await expect(result(page)).toHaveText('Yes, you got it!')
   await miss()
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'ratings')
 })
 
@@ -133,7 +133,7 @@ test('three years of a diary get three different questions, each before its answ
     const cards = await expectedCards(file, { year })
     expect(cards.filter(({ id }) => id === 'guess')).toHaveLength(1)
     for (const { id } of cards.slice(1, cards.findIndex(({ id }) => id === 'guess') + 1)) {
-      await button(page, 'Next').click()
+      await goNext(page)
       await onCard(page, id)
     }
     await expect(page.getByText(question)).toBeVisible()
@@ -142,7 +142,7 @@ test('three years of a diary get three different questions, each before its answ
     const right = answer ?? `Film ${'ABCDEF'[month.indexOf((await page.locator('.guess-question').textContent()).split(' ').at(-2))]} ${year}`
     await choice(page, right).click()
     await expect(result(page)).toHaveText('Yes, you got it!')
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, next ?? cards[cards.findIndex(({ id }) => id === 'guess') + 1].id)
   }
 })
@@ -161,7 +161,7 @@ test('Play again and a reload each ask the next question', async ({ page }) => {
   await toSlide()
   const first = await question()
   expect(await asked()).toBe('hot-take')
-  await button(page, 'Next').click()
+  await goNext(page)
   await button(page, 'Previous').click()
   await onCard(page, 'guess')
   expect(await question(), 'the same within one play').toBe(first)
@@ -200,7 +200,7 @@ async function heldLookup(page, shows = []) {
 /** Starts the movie and moves to the second slide, which settles the slides with no posters in. */
 async function settleEarly(page) {
   await startMovie(page)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'total')
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
 }
@@ -210,6 +210,7 @@ async function walk(page, stop, name = 'Next') {
   for (let i = 0; i < 20; i++) {
     const card = await story(page).getAttribute('data-card')
     if (card === 'guess' || card === stop) return card
+    if (name === 'Next') await openTickets(page)
     await button(page, name).click()
     await expect(story(page)).not.toHaveAttribute('data-card', card)
   }

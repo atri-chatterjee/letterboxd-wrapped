@@ -1,5 +1,5 @@
 import { SHOW } from './diaries.js'
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 /** Goes through the slides with Next, running `check` on each once it is up. */
 async function everySlide(page, cards, check) {
@@ -9,7 +9,7 @@ async function everySlide(page, cards, check) {
     await expect(page.locator(`.card-${id}`)).toHaveCSS('opacity', '1')
     await check(page.locator(`.card-${id}`), id)
     if (i === cards.length - 1) return
-    await button(page, 'Next').click()
+    await goNext(page)
     if (i === 0) await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }
 }

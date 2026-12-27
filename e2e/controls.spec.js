@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 const LONGER_THAN_IT_USED_TO_STAY = 9000
 
@@ -15,7 +15,7 @@ test('a slide stays until the viewer goes on', async ({ page }) => {
   await onCard(page, first.id)
   await atSegment(page, 0)
   await expect(page.getByRole('button', { name: /^(Play|Pause)$/ })).toHaveCount(0)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, second.id)
   await atSegment(page, 1)
 })
@@ -26,10 +26,10 @@ test('Next and Previous move one slide', async ({ page }) => {
   // Disabled and hidden on a computer, not there at all on a phone.
   await expect(button(page, 'Previous')).toHaveCount(0)
   await expect(button(page, 'Next')).toHaveCSS('background-color', 'rgb(0, 172, 28)')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, second.id)
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, third.id)
   await button(page, 'Previous').click()
   await onCard(page, second.id)
@@ -74,7 +74,7 @@ test('the credits roll once and stay on their last line', async ({ page }) => {
   await startMovie(page)
   const at = cards.findIndex(({ id }) => id === 'credits')
   for (const { id } of cards.slice(1, at + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
     await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }
@@ -84,7 +84,7 @@ test('the credits roll once and stay on their last line', async ({ page }) => {
   await onCard(page, 'credits')
   await expect(page.locator('.credits-end')).toBeInViewport({ ratio: 1 })
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-credits-end.png` })
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'summary')
 })
 
@@ -92,7 +92,7 @@ test('a finished reveal leaves no filter behind to soften the text', async ({ pa
   const cards = await expectedCards(await importZip(page))
   await startMovie(page)
   for (const { id } of cards.slice(1, cards.findIndex(({ id }) => id === 'top-films') + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
     await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }

@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, expect, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, expect, goNext, onCard, ready, startMovie, story, test } from './helpers.js'
 
 const CODES = ['US', 'FR', 'JP', 'GB', 'KR', 'IT', 'DE', 'IN', 'ES', 'MX', 'CA', 'DK', 'SE', 'IR', 'BR', 'PL', 'SN', 'NZ', 'AR', 'TH',
   'NP', 'CH', 'QA', 'BE', 'HK', 'TW', 'NO', 'RU', 'CN', 'EG', 'LB', 'CL', 'CO', 'ZA', 'AU']
@@ -43,7 +43,7 @@ async function goTo(page, id) {
     passed.push(at)
     if (at === id) return passed
     const label = await page.locator('.progress').getAttribute('aria-label')
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(page.locator('.progress')).not.toHaveAttribute('aria-label', label)
     await expect(page.locator('.card')).toHaveCount(1)
   }
@@ -89,9 +89,9 @@ for (const count of [2, 3, 7, 20, 35]) {
     }
     await button(page, 'Previous').click()
     await onCard(page, 'cinema')
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'countries')
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'type')
     await button(page, 'Previous').click()
     await onCard(page, 'countries')

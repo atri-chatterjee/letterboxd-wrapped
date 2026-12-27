@@ -98,7 +98,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
   const ticketTap = useRef(null)
   const onTickets = useRef(false)
   const pressTickets = useCallback(() => onTickets.current && (ticketTap.current?.() ?? true), [])
-  const [tickets, setTickets] = useState({}) // the `run` they are on, and whether they are `busy` or `midway`
+  const [tickets, setTickets] = useState({}) // the `run` they are on, and whether they are `closed` or `midway`
   const { index, run, stepped, go, begin, restart, finish, replay, onClick } =
     usePlayback(cards.length, close, reducedMotion ? 0 : COUNTDOWN, getSkipped, isHeld, pressTickets)
   useLayoutEffect(() => {
@@ -186,8 +186,11 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
     Boolean(stats?.hoursComing) && stats.totalEntries >= 5 && navigator.onLine !== false
   const atOnce = stepped < 0 || counting || isLast || missed || (reducedMotion && !awaiting.current)
   const arrivedAll = useArrived(root, run, atOnce, awaiting)
-  const ticketsNow = tickets.run === run ? tickets : {}
-  const ready = arrivedAll && !ticketsNow.busy // a tearing pack or a turning ticket holds the story again
+  // The tickets hold the story until all have been seen: the viewer's part, so useArrived's limit doesn't end
+  // it. Before they say, they are closed, unless gone back to.
+  const ticketsNow = tickets.run === run ? tickets : null
+  const closed = card?.id === 'tickets' && (ticketsNow ? ticketsNow.closed : stepped >= 0)
+  const ready = arrivedAll && !closed
   held.current = !ready
   onTickets.current = card?.id === 'tickets'
   // A button clicked with the mouse keeps the focus, and Enter or Space would press it again in place of
@@ -198,6 +201,8 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
     if (focused?.matches('.story button:not(:focus-visible)')) focused.blur()
   }, [card?.id])
   const onTicketClick = (event) => {
+    // Enter or Space on Next while it is off opens the tickets, so the keys can't get stuck there.
+    if (event.detail === 0 && event.target.closest('.story-bottom [aria-label^="Next"][aria-disabled]')) return pressTickets()
     if (event.target.closest('.story-top button, .story-bottom button, .progress')) return
     if (event.detail > 0) event.target.closest('.pack, .ticket')?.blur() // the keys stay with the whole slide
     if (!pressTickets() && !phone) onClick(event)
@@ -205,7 +210,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
   const Design = card && !missed && (stats || card.id === 'opening') ? DESIGNS[card.id] : null
   const tease = Design && stats ? getTease(card.id, stats) : null
   const draw = (finished) => <Design stats={stats ?? { year }} image={image} actions={actions} finished={finished} onShow={showFive}
-    tap={ticketTap} onState={(busy, midway) => setTickets({ run, busy, midway })}
+    tap={ticketTap} onState={(closed, midway) => setTickets((now) => (now.run > run ? now : { run, closed, midway }))}
     guess={opened?.guess} picked={opened?.picked} onPick={(picked) => setOpened((now) => ({ ...now, picked }))} />
 
   return (
@@ -232,7 +237,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
         <div className="story-controls">
           {/* The summary has nowhere to close to. Hidden rather than removed, so nothing moves. */}
           <IconButton label="Close" edge="left" onClick={() => close(finish)} style={{ visibility: isLast ? 'hidden' : undefined }} />
-          <Replay show={ready && !ticketsNow.midway && Boolean(Design) && !counting && !isLast && !guessing && !reducedMotion}
+          <Replay show={arrivedAll && !ticketsNow?.midway && Boolean(Design) && !counting && !isLast && !guessing && !reducedMotion}
             onReplay={() => { teased.current.delete(card.id); replay() }} />
         </div>
       </header>

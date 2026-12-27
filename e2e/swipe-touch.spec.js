@@ -13,7 +13,7 @@ test('a real finger swipes through the slides, and a tap does not', async ({ pag
   const swipe = async (from, to) => {
     await expect(page.locator('.card')).toHaveCount(1)
     await expect(page.locator('.card[data-settling]')).toHaveCount(0)
-    await ready(page)
+    if (!(await page.locator('.tickets[data-waiting]').count())) await ready(page)
     await touch('touchStart', from)
     for (let i = 1; i <= 8; i += 1) await touch('touchMove', from + ((to - from) * i) / 8)
     await touch('touchEnd')
@@ -38,7 +38,7 @@ test('a real finger swipes through the slides, and a tap does not', async ({ pag
   }
 })
 
-test('a real tap opens the tickets, and a real swipe across them only moves on', async ({ page, context }, info) => {
+test('a real tap opens the tickets, and a real swipe moves on only once all are open', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'phone', 'once is enough')
   const cards = await expectedCards(await importZip(page))
   await startMovie(page)
@@ -51,7 +51,7 @@ test('a real tap opens the tickets, and a real swipe across them only moves on',
   const touch = (type, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] })
   const move = async (from, to) => {
     await expect(page.locator('.card[data-settling]')).toHaveCount(0)
-    await ready(page)
+    if (!(await page.locator('.tickets[data-waiting]').count())) await ready(page)
     await touch('touchStart', from)
     for (let i = 1; i <= 8; i += 1) await touch('touchMove', from + ((to - from) * i) / 8)
     await touch('touchEnd')
@@ -68,7 +68,17 @@ test('a real tap opens the tickets, and a real swipe across them only moves on',
   await expect(page.locator('.ticket')).toHaveCount(5)
   await onCard(page, 'tickets')
   await page.waitForTimeout(1200) // the pack is gone
-  await move(420, 180) // a swipe over the face down tickets only goes on
+  await move(420, 180) // a swipe up over face down tickets springs back, and turns none
+  await page.waitForTimeout(600)
+  await onCard(page, 'tickets')
+  await expect(page.locator('.ticket[data-turned]')).toHaveCount(0)
+  for (let count = 1; count <= 5; count++) {
+    await move(330, 330) // a tap
+    await expect(page.locator('.ticket[data-turned]')).toHaveCount(count)
+    await page.waitForTimeout(450)
+  }
+  await expect(page.locator('.ticket-burst')).toHaveCount(0, { timeout: 15_000 })
+  await move(420, 180)
   await onCard(page, 'top-films')
   await move(180, 520)
   await onCard(page, 'tickets')

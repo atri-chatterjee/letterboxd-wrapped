@@ -1,4 +1,4 @@
-import { button, closeToLastPage, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, goNext, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 /** A finger from the middle of the screen, `dx` and `dy` px, as touch events the page gets from any browser. */
 const swipe = (page, dy, { dx = 0 } = {}) => page.evaluate(async ([dx, dy]) => {
@@ -61,7 +61,7 @@ for (const [name, viewport] of [['upright', { width: 390, height: 664 }], ['on i
         expect(box.y + box.height, arrow).toBeLessThanOrEqual(viewport.height)
       }
       await settled(page)
-      await button(page, 'Next').click()
+      await goNext(page)
       await onCard(page, third.id)
     })
 
@@ -112,7 +112,7 @@ test('a computer has no swipe hint, only a nudge on the first Next', async ({ pa
     await page.waitForTimeout(3000)
     await page.screenshot({ path: `${process.env.SHOTS}/first-desktop.png` })
   }
-  await button(page, 'Next').click()
+  await goNext(page)
   await expect(button(page, 'Next')).toHaveCSS('animation-name', 'none')
 })
 
@@ -132,7 +132,7 @@ test('the arrows point the way the story goes: down and up on phones, right and 
   if (!isMobile) {
     await expect(page.locator('.swipe-words')).toHaveCount(0)
     expect(await points(button(page, 'Next'))).toBe('right')
-    await button(page, 'Next').click() // the first slide has no Previous
+    await goNext(page) // the first slide has no Previous
     await onCard(page, 'total')
     expect(await points(button(page, 'Previous'))).toBe('left')
     return

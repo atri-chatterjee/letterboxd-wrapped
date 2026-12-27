@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
 
 test.beforeEach(async ({ page, isMobile }) => {
   if (isMobile) await page.setViewportSize({ width: 402, height: 700 })
@@ -16,10 +16,12 @@ async function open(page, id) {
   await startMovie(page)
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   for (const card of cards.slice(1, cards.findIndex((card) => card.id === id) + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, card.id)
   }
-  await ready(page)
+  // The tickets keep Next off until they are opened; Replay is there once the pack has arrived.
+  if (id === 'tickets') await expect(replay(page)).toBeVisible()
+  else await ready(page)
 }
 
 /** Holds the card element now on screen, to tell a replay from it: a new one takes its place. */
@@ -96,8 +98,9 @@ test('the tickets close again, with the same five, and Replay waits until all ar
     await tap()
     await expect(page.locator('.ticket')).toHaveCount(5)
     await expect(replay(page)).toHaveCount(0)
+    await page.waitForTimeout(900) // the pack takes no tap while it tears
     for (let count = 1; count <= 5; count++) {
-      await expect(next).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(next).toHaveAttribute('aria-disabled', 'true')
       await page.waitForTimeout(450)
       await tap()
       await expect(page.locator('.ticket[data-turned]')).toHaveCount(count)
@@ -115,8 +118,9 @@ test('the tickets close again, with the same five, and Replay waits until all ar
   await shot(page, isMobile, 'tickets-open')
   await replay(page).click()
   await expect(page.locator('.tease')).toBeVisible()
-  await ready(page)
+  await expect(page.locator('.tease')).toHaveCount(0)
   await expect(replay(page)).toBeVisible()
+  await expect(next).toHaveAttribute('aria-disabled', 'true') // off again
   await expect(page.locator('.ticket')).toHaveCount(0) // the tap on Replay opened nothing
   await onCard(page, 'tickets')
   await shot(page, isMobile, 'tickets-again')
@@ -125,7 +129,7 @@ test('the tickets close again, with the same five, and Replay waits until all ar
 
 test('a slide gone back to has it, and plays from the start', async ({ page }) => {
   await open(page, 'rewatches')
-  await button(page, 'Next').click()
+  await goNext(page)
   await ready(page)
   await button(page, 'Previous').click()
   await onCard(page, 'rewatches')
@@ -140,7 +144,7 @@ test('not on the guess slide or the last page', async ({ page }) => {
   await startMovie(page)
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   for (const card of cards.slice(1, cards.findIndex((card) => card.id === 'guess') + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, card.id)
   }
   await ready(page)
@@ -155,7 +159,7 @@ test('not with reduced motion', async ({ page }) => {
   await importZip(page)
   await button(page, 'Start the movie').click()
   await onCard(page, 'opening')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'total')
   await expect(story(page)).toHaveAttribute('data-card', 'total')
   await expect(replay(page)).toHaveCount(0)
