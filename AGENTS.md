@@ -22,7 +22,7 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 ## Map
 
 - `src/App.jsx`: screens, the poster lookup, and settling each story.
-- `src/analytics.js`: Vercel Web Analytics, page visits only. `main.jsx` loads it after the page, and only in a build with `COUNT_VISITS=1`; it stays off on localhost. Nothing waits for it.
+- `src/analytics.js`: Vercel Web Analytics, page visits and movies started. `src/visits.js` loads it after the page, and only in a build with `COUNT_VISITS=1`; it stays off on localhost. Nothing waits for it. The first start in a page load is one view of the made-up path `/movie` (the free plan has no custom events), sent only once Vercel's script has run, or the visit would be counted as `/movie` too. That path then sticks in the script, so an app that changes its own address would need a rethink.
 - `src/story/loadStory.js`: the movie's script loads apart from the first page, in the background, with one reload if it fails. With a saved diary the build asks for it alongside the first page (`preloadMovie` in `vite.config.js`). Don't import `StoryPlayer.jsx` or anything only the movie needs into the first page. Styles stay in one file (`cssCodeSplit: false`).
 - `src/story/cards.js`: slide order and when each slide is skipped.
 - `src/story/tickets.js`: which films get a ticket, and the fact on each. `Reveal.jsx`: teased slides.
@@ -45,7 +45,7 @@ Adding a slide takes an entry in `cards.js`, words in `cardText.js`, a component
 3. Answers are saved in `localStorage` for 30 days (`src/data/savedFilms.js`). **Raise `VERSION` there whenever film matching or the answer format changes**, or old answers stay.
 4. The diary and each year's persona are saved in the browser too. "Use a different file" clears all of it.
 5. The film list and persona are settled once per story, so nothing changes while it plays.
-6. On Vercel, page visits go to Vercel Web Analytics, with nothing after `?` or `#` in the address (the referring site goes too). Never give it films, ratings, reviews, dates, usernames, file names or custom events.
+6. On Vercel, page visits, and the fixed `/movie` view for the first movie started in a page load, go to Vercel Web Analytics, with nothing after `?` or `#` in the address (the referring site goes too). Never give it films, ratings, reviews, dates, usernames, file names or custom events.
 
 ## Product rules
 

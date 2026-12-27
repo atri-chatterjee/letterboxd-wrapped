@@ -11,6 +11,7 @@ import { settleType } from './stats/settleType.js'
 import { getStory, loadStory, reloadOnce, takeReload } from './story/loadStory.js'
 import UploadScreen from './ui/UploadScreen.jsx'
 import YearScreen from './ui/YearScreen.jsx'
+import { countMovieStart } from './visits.js'
 
 const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 
@@ -82,6 +83,7 @@ export default function App() {
     setYear(next)
     setStory(null)
     setPlaying(true)
+    countMovieStart() // counted once a page load, however many times this runs
   }
   // The start screen stays until the movie's code is here, so there is never a blank screen between them.
   const [loading, setLoading] = useState(null) // null | 'waiting' | 'failed'
