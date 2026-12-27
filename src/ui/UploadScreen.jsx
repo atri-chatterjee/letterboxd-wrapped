@@ -63,7 +63,8 @@ export default function UploadScreen({ onEntries }) {
   }
   // The button that had focus is gone, so focus goes to the one in its place.
   useEffect(() => {
-    if (!moveFocus.current || status === 'reading') return
+    // A file or a click that comes as the page shows gets here through the first draw, which has no "Import" yet.
+    if (!moveFocus.current || !importButton.current || status === 'reading') return
     moveFocus.current = false
     importButton.current.focus()
   }, [hasFile, status])
