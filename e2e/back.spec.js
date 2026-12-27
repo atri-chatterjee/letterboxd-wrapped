@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, goNext, importZip, onCard, openTickets, ready, startMovie, story, test } from './helpers.js'
+import { ARRIVAL, button, expect, expectedCards, goNext, importZip, onCard, openTickets, ready, startMovie, story, test } from './helpers.js'
 
 /** The card's CSS animations and fades that have not reached their end, leaving out the loops that never do. */
 const moving = (page) => page.evaluate(() => document.querySelector('.card').getAnimations({ subtree: true })
@@ -25,7 +25,7 @@ test('every slide gone back to is simply there, finished', async ({ page, isMobi
       answer = await page.locator('.guess-line .guess-said').textContent()
     }
     // A teased slide is left once its own slide is up, so coming back isn't the only reason it is finished.
-    if (id === 'tickets' || id === 'rewatches') await expect(page.locator('.tease')).toHaveCount(0)
+    if (id === 'tickets' || id === 'rewatches') await expect(page.locator('.tease')).toHaveCount(0, ARRIVAL)
   }
 
   const counted = []

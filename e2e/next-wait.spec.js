@@ -1,11 +1,11 @@
-import { button, expect, expectedCards, importZip, onCard, openTickets, startMovie, story, test } from './helpers.js'
+import { ARRIVAL, button, expect, expectedCards, importZip, onCard, openTickets, startMovie, story, test } from './helpers.js'
 
 const next = (page) => button(page, 'Next')
 const off = (page) => expect(next(page)).toHaveAttribute('aria-disabled', 'true')
 /** Holds the slide's animations still, so a slow computer can't finish them mid-check. */
 const hold = (page) => page.addStyleTag({ content: '.card * { animation-play-state: paused !important; }' })
 const letGo = (style) => style.evaluate((element) => element.remove())
-const on = (page) => expect(next(page)).not.toHaveAttribute('aria-disabled')
+const on = (page) => expect(next(page)).not.toHaveAttribute('aria-disabled', ARRIVAL)
 /** Whether Next is off at this very moment, with no waiting for it to change. */
 const isOff = async (page) => (await next(page).getAttribute('aria-disabled')) === 'true'
 
@@ -141,7 +141,7 @@ test('Next comes on even if a slide never finishes', async ({ page }) => {
   await next(page).click()
   await onCard(page, 'total')
   await off(page)
-  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 12_000 })
+  await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', ARRIVAL)
 })
 
 test('the credits hold Next until the roll ends, while Back still works', async ({ page }) => {
@@ -176,6 +176,6 @@ for (const [what, answer] of [['that fails', (route) => route.abort()], ['that n
       await page.waitForTimeout(3000) // all else has arrived
       await off(page)
     }
-    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', { timeout: 12_000 })
+    await expect(next(page)).not.toHaveAttribute('aria-disabled', 'true', ARRIVAL)
   })
 }

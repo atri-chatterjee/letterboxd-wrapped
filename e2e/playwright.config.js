@@ -24,7 +24,8 @@ export default defineConfig({
   webServer: {
     // Built as Vercel builds it. The key is a stand-in that only switches posters on: the browser answers
     // /api/posters itself, and `vite preview` has no lookup of its own.
-    command: `npx vite build --outDir e2e/.dist --emptyOutDir && npx vite preview --outDir e2e/.dist --port ${process.env.E2E_PORT} --strictPort`,
+    // A second copy has the visit counter in, for counted.spec.js, which serves it itself.
+    command: `npx vite build --outDir e2e/.dist --emptyOutDir && COUNT_VISITS=1 npx vite build --outDir e2e/.dist-counted --emptyOutDir && npx vite preview --outDir e2e/.dist --port ${process.env.E2E_PORT} --strictPort`,
     cwd: '..',
     url,
     env: { POSTERS_API: '1', TMDB_API_KEY: 'made-up-key-for-tests' },

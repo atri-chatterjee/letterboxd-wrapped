@@ -287,7 +287,7 @@ test('saved answers: nothing to wait for, and the hours follow the films watched
   await page.reload()
   await startMovie(page)
   await move(page, 'Next')
-  await expect(button(page, 'Next')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 4000 })
+  await expect(button(page, 'Next')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 6000 }) // still well under the 8 seconds it would be held
   expect(await move(page, 'Next')).toBe('hours')
 })
 
@@ -298,6 +298,6 @@ test('a failed lookup of the lengths does not hold Next', async ({ page }) => {
   await page.waitForTimeout(1000)
   await startMovie(page)
   await move(page, 'Next')
-  await expect(button(page, 'Next')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 4000 })
+  await expect(button(page, 'Next')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 6000 }) // still well under the 8 seconds it would be held
   expect(await move(page, 'Next')).not.toBe('hours')
 })

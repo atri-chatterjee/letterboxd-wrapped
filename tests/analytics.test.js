@@ -1,11 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { inject } from '@vercel/analytics'
-import { cleanEvent, countVisits } from '../src/analytics.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { inject, pageview } from '@vercel/analytics'
 import vercel from '../vercel.json'
 import config from '../vite.config.js'
 
-vi.mock('@vercel/analytics', () => ({ inject: vi.fn() }))
-afterEach(() => vi.clearAllMocks())
+vi.mock('@vercel/analytics', () => ({ inject: vi.fn(), pageview: vi.fn() }))
+
+let cleanEvent, countVisits, countMovie, script
+beforeEach(async () => {
+  script = new EventTarget() // stands for the tag inject() adds
+  vi.stubGlobal('document', { head: { querySelector: () => script } })
+  vi.resetModules() // a new page load
+  ;({ cleanEvent, countVisits, countMovie } = await import('../src/analytics.js'))
+})
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+const scriptRuns = () => script.dispatchEvent(new Event('load'))
 
 describe('counting visits', () => {
   it('sends an address without anything after ? or #', () => {
@@ -28,5 +39,26 @@ describe('counting visits', () => {
     expect([on('build'), on('serve')]).toEqual(['true', 'false'])
     vi.unstubAllEnvs()
     expect(vercel.buildCommand).toContain('COUNT_VISITS=1')
+  })
+})
+
+describe('counting movies started', () => {
+  it('sends one view of the fixed path per page load, once the script has run', async () => {
+    countVisits('a.example')
+    const sent = countMovie()
+    countMovie() // another year
+    expect(pageview).not.toHaveBeenCalled()
+    scriptRuns()
+    await sent
+    countMovie()
+    expect(pageview).toHaveBeenCalledExactlyOnceWith({ route: '/movie', path: '/movie' })
+  })
+  it('sends nothing where visits are not counted', () => {
+    countVisits('localhost')
+    expect(countMovie()).toBeUndefined()
+    expect(pageview).not.toHaveBeenCalled()
+  })
+  it('keeps the made-up path through beforeSend', () => {
+    expect(cleanEvent({ type: 'pageview', url: 'https://a.example/movie#x' }).url).toBe('https://a.example/movie')
   })
 })

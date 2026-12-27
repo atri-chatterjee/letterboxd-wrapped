@@ -30,5 +30,6 @@ coverage/
 
 # End-to-end tests (npm run test:e2e)
 e2e/.dist/
+e2e/.dist-counted/
 e2e/.results/
 e2e/report/
