@@ -311,6 +311,38 @@ describe('card designs', () => {
 })
 
 describe('getSummary', () => {
+  const facts = (rows) => getSummary(getStats(diary(rows.map(([date, rating = ''], i) => [date, `Film ${i}`, '2020', rating])), 2026)).facts
+  const fact = (rows, label) => facts(rows).find((one) => one.label === label)
+
+  it('names both of two tied months or days, short, in calendar order, and in full aloud', () => {
+    // March and June; Saturdays and Sundays.
+    const rows = [['2026-06-06'], ['2026-06-07'], ['2026-06-13'], ['2026-03-01'], ['2026-03-07'], ['2026-03-08']]
+    expect(fact(rows, 'busiest month')).toEqual({ value: 'Mar & Jun', spoken: 'March and June', label: 'busiest month' })
+    expect(fact(rows, 'favorite day')).toEqual({ value: 'Sat & Sun', spoken: 'Saturday and Sunday', label: 'favorite day' })
+    const summary = getSummary(getStats(diary(rows.map(([date], i) => [date, `F${i}`])), 2026))
+    expect(describeSummary(summary)).toContain('Saturday and Sunday favorite day, March and June busiest month.')
+  })
+  it('names the best rated of three or more that tie', () => {
+    // A Monday in January, a Tuesday in February, a Wednesday in March, twice over.
+    const rows = [['2026-01-05', '3'], ['2026-01-12', '3'], ['2026-02-03', '5'], ['2026-02-10', '4'], ['2026-03-04', '4'], ['2026-03-11', '4']]
+    expect(fact(rows, 'busiest month')).toEqual({ value: 'February', label: 'busiest month' })
+    expect(fact(rows, 'favorite day')).toEqual({ value: 'Tuesday', label: 'favorite day' })
+    // Rated beats unrated, however low.
+    const one = rows.map(([date], i) => [date, i ? '' : '0.5'])
+    expect(fact(one, 'busiest month').value).toBe('January')
+  })
+  it('falls back on the latest month, and the day watched most recently', () => {
+    // Level or no ratings. Monday was watched last, though it comes first in the week.
+    for (const rating of ['', '4']) {
+      const rows = ['2026-01-06', '2026-01-13', '2026-02-05', '2026-02-12', '2026-03-02', '2026-03-09'].map((date) => [date, rating])
+      expect(fact(rows, 'busiest month').value).toBe('March')
+      expect(fact(rows, 'favorite day').value).toBe('Monday')
+    }
+  })
+  it('leaves both out under 5 diary entries', () => {
+    const rows = [['2026-01-05'], ['2026-01-12'], ['2026-01-19'], ['2026-01-26']]
+    expect(facts(rows).map((one) => one.label)).toEqual(['films'])
+  })
   it('has five films, four facts and the type in a full year', () => {
     const summary = getSummary(getStats(getSampleEntries(), 2025))
     expect(summary.films).toHaveLength(5)

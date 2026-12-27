@@ -1,4 +1,4 @@
-import { button, expect, importZip, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, expect, goNext, importZip, onCard, openTickets, ready, startMovie, story, test } from './helpers.js'
 
 const LONGEST = 'The Ninth Ferry'
 // The sample year's entries once the show is out.
@@ -40,7 +40,7 @@ async function toHours(page) {
   for (let i = 0; i < 20; i++) {
     const at = await story(page).getAttribute('data-card')
     if (at === 'hours' || at === 'type') return at
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(story(page)).not.toHaveAttribute('data-card', at)
   }
   throw new Error('No persona card')
@@ -92,7 +92,7 @@ test('the hours count up, then the longest film shows', async ({ page }, info) =
   expect(new Set(asked.map((item) => item.id)).size).toBe(asked.length)
   await button(page, 'Previous').click()
   await expect(story(page)).not.toHaveAttribute('data-card', 'hours')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'hours')
 })
 
@@ -138,6 +138,7 @@ const place = async (page) => (await page.locator('.progress').getAttribute('ari
 
 /** One move, waited for until the card left is gone. Returns the card arrived at. */
 async function move(page, name) {
+  if (name === 'Next') await openTickets(page)
   const [at] = await place(page)
   await button(page, name).click()
   await expect.poll(async () => (await place(page))[0]).not.toBe(at)

@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 test('one slide tells the month and the day, then the streak has its own', async ({ page }) => {
   const cards = await expectedCards(await importZip(page))
@@ -6,7 +6,7 @@ test('one slide tells the month and the day, then the streak has its own', async
   const at = ids.indexOf('month-day')
   await startMovie(page)
   for (const id of ids.slice(1, at + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
   }
   const halves = page.locator('.month-day > section')
@@ -23,7 +23,7 @@ test('one slide tells the month and the day, then the streak has its own', async
     expect(box.y + box.height).toBeLessThanOrEqual(next.y)
   }
   if (ids[at + 1] === 'streak') {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'streak')
   }
 })

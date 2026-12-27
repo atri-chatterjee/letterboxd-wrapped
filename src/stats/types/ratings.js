@@ -19,7 +19,7 @@ export const RATING_TYPES = [
   amount({ id: 'easy-crowd', name: 'The Easy Crowd', when: (f) => f.rated.length >= 5, value: (f) => f.average, from: 4, rule: (n) => `Your average rating was ${averageText(n)} stars` }),
   share({ id: 'half-star-assassin', name: 'The Half-Star Assassin', of: rated, is: (e) => e.rating === 0.5, from: 0.05, rule: (_, n) => `You gave ${n} films half a star` }),
   share({ id: 'fence-sitter', name: 'The Fence Sitter', of: rated, is: (e) => e.rating === 3 || e.rating === 3.5, from: 0.56, min: 8, size: 15, rule: (p) => `${p} of your ratings were 3 or 3.5 stars` }),
-  share({ id: 'sealed-envelope', name: 'The Sealed Envelope', of: (f) => f.entries, is: (e) => e.rating === null, from: 0.4, min: 5, rule: (p) => `You left ${p} of your films without a rating` }),
+  share({ id: 'sealed-envelope', name: 'The Secret Critic', of: (f) => f.entries, is: (e) => e.rating === null, from: 0.4, min: 5, rule: (p) => `You left ${p} of your films without a rating` }),
 
   // Against the crowd
   amount({

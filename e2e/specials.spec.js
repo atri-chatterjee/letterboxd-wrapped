@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, closeToLastPage, expect, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, closeToLastPage, expect, goNext, importZip, onCard, openTickets, startMovie, story, test } from './helpers.js'
 
 const poster = (title) => `https://image.tmdb.org/t/p/w342/${title.replace(/\W+/g, '_')}.png`
 
@@ -19,7 +19,7 @@ test('a comedy special gets no ticket and no place in the top films', async ({ p
   const goTo = async (id) => {
     for (let i = 0; i < 20 && (await story(page).getAttribute('data-card')) !== id; i++) {
       const at = await story(page).getAttribute('data-card')
-      await button(page, 'Next').click()
+      await goNext(page)
       await expect(story(page)).not.toHaveAttribute('data-card', at)
     }
     await onCard(page, id)
@@ -80,6 +80,7 @@ async function withSpecial(page) {
 const at = (page) => story(page).getAttribute('data-card')
 
 async function move(page, name) {
+  if (name === 'Next') await openTickets(page)
   const from = await at(page)
   await button(page, name).click()
   await expect(story(page)).not.toHaveAttribute('data-card', from)
@@ -100,7 +101,11 @@ async function goBack(page, id) {
 
 const tearAndTurn = async (page) => {
   await page.getByRole('button', { name: /^Tear open/ }).click()
-  for (const rank of [5, 4, 3, 2, 1]) await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  await expect(page.locator('.ticket')).toHaveCount(5)
+  for (const rank of [5, 4, 3, 2, 1]) {
+    await page.waitForTimeout(900) // a tap while the pack or a ticket is still moving is ignored
+    await page.getByRole('button', { name: `Number ${rank}, face down. Turn it over` }).click()
+  }
 }
 
 const ticketTitles = (page) => page.locator('.ticket').evaluateAll((all) =>

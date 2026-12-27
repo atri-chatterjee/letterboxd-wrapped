@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import letterboxdLogo from '../assets/letterboxd-logo-h.svg?no-inline'
 import { parseUpload } from '../data/parseExport.js'
 import { isHandheld } from './device.js'
@@ -63,7 +63,8 @@ export default function UploadScreen({ onEntries }) {
   }
   // The button that had focus is gone, so focus goes to the one in its place.
   useEffect(() => {
-    if (!moveFocus.current || status === 'reading') return
+    // A file or a click that comes as the page shows gets here through the first draw, which has no "Import" yet.
+    if (!moveFocus.current || !importButton.current || status === 'reading') return
     moveFocus.current = false
     importButton.current.focus()
   }, [hasFile, status])
@@ -88,7 +89,8 @@ export default function UploadScreen({ onEntries }) {
   })
 
   // The whole window takes the file, so a near miss never makes the browser open it.
-  useEffect(() => {
+  // A layout effect: it listens from the moment the page shows, not a frame or so later.
+  useLayoutEffect(() => {
     let depth = 0
     const enter = (event) => {
       event.preventDefault()

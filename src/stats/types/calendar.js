@@ -63,21 +63,21 @@ export const CALENDAR_TYPES = [
   // Streaks and gaps
   amount({ id: 'marathoner', name: 'The Marathoner', value: (f) => Math.max(...f.streaks), from: 5, rule: (n) => `You watched films ${n} days in a row` }),
   amount({
-    id: 'long-intermission', name: 'The Long Intermission', when: (f) => f.entries.length >= 15, value: (f) => Math.max(...f.gaps), from: 50,
+    id: 'long-intermission', name: 'The Comeback Kid', when: (f) => f.entries.length >= 15, value: (f) => Math.max(...f.gaps), from: 50,
     rule: (n) => `You went ${n} days between films, then came back for more`,
   }),
   amount({
-    id: 'never-dark', name: 'The House That Never Goes Dark', when: (f) => f.monthSpan >= 6, value: (f) => Math.max(...f.gaps), upTo: 6,
+    id: 'never-dark', name: 'The Weekly Regular', when: (f) => f.monthSpan >= 6, value: (f) => Math.max(...f.gaps), upTo: 6,
     rule: (n) => (n === 1 ? 'You never went a day without a film' : `You never went more than ${n} days from one film to the next`),
   }),
   amount({
-    id: 'perfect-attendance', name: 'The Perfect Attendance', when: (f) => f.daySpan >= 90, value: (f) => [f.perDay.length / f.daySpan, f.perDay.length], from: 0.5,
+    id: 'perfect-attendance', name: 'The Everyday Viewer', when: (f) => f.daySpan >= 90, value: (f) => [f.perDay.length / f.daySpan, f.perDay.length], from: 0.5,
     rule: (_, n) => `You watched a film on ${n} different days`,
   }),
 
   // Films per day
   amount({
-    id: 'lock-in', name: 'The Lock-In', value: (f) => busiest(f, 3), from: 8,
+    id: 'lock-in', name: 'The Binge Watcher', value: (f) => busiest(f, 3), from: 8,
     rule: (n, [first, last]) => `You watched ${n} films ${first.dayNumber === last.dayNumber ? 'on' : 'between'} ${dateText(first)}${first.dayNumber === last.dayNumber ? '' : ` and ${dateText(last)}`}`,
   }),
 ]

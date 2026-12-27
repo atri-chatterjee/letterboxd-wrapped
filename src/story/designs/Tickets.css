@@ -8,8 +8,13 @@
 .ticket-table[data-row='false'] li:first-child { grid-column: 1 / -1; display: grid; justify-items: center; }
 .ticket-table li > .ticket { width: var(--w); height: calc(var(--w) * 1.6); }
 .ticket { position: relative; display: block; padding: 0; color: #1c1512; --paper: #d9574f; } /* the faded red of an admission ticket */
-.ticket[aria-disabled='true'] { cursor: default; }
-.ticket-face { position: absolute; inset: 0; display: block; background: var(--paper); transition: scale 0.25s ease-in; }
+/* While a tap anywhere opens them, the whole screen is the thing to press. The pointer also lets an iPhone
+   hear a tap on bare background. */
+.story:has(.tickets[data-waiting]) { cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.ticket { cursor: inherit; }
+/* Once all are open a click on a ticket is one on the slide, which goes on. */
+.tickets:not([data-waiting]) .ticket { pointer-events: none; }
+.ticket-face { position: absolute; inset: 0; display: block; background: var(--paper); transition: scale 0.2s ease-in; }
 /* The stub: a torn-off line with a bite out of each side. */
 .ticket-face::after { content: ''; position: absolute; inset: auto 0 calc(var(--w) * 0.22); border-top: max(1px, calc(var(--w) * 0.012)) dashed var(--light); }
 .ticket-face { -webkit-mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(var(--w) * 0.07) at 0 calc(var(--w) * 1.38), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--w) * 0.07) at 100% calc(var(--w) * 1.38), transparent 98%, #000) right / 51% 100% no-repeat; }
@@ -18,7 +23,7 @@
 .ticket-up .poster { position: absolute; top: calc(var(--w) * 0.06); left: calc(var(--w) * 0.06); width: calc(var(--w) * 0.88); }
 /* A flat turn: the number narrows to nothing, then the poster widens. WebKit can show a 3D flip's back through its front. */
 .ticket[data-turned] .ticket-down { scale: 0 1; }
-.ticket[data-turned] .ticket-up { scale: 1 1; transition: scale 0.25s ease-out 0.25s; }
+.ticket[data-turned] .ticket-up { scale: 1 1; transition: scale 0.2s ease-out 0.2s; }
 
 /*
  * Number 1's entrance: it trembles, pops over, and little red tickets burst from behind it. Real seconds, so --slow.

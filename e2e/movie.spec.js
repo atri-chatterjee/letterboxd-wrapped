@@ -1,4 +1,4 @@
-import { button, closeToLastPage, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, closeToLastPage, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 test('goes through every slide in order with Next, to the last page', async ({ page }) => {
   const cards = await expectedCards(await importZip(page))
@@ -6,7 +6,7 @@ test('goes through every slide in order with Next, to the last page', async ({ p
   for (const [i, { id }] of cards.entries()) {
     await onCard(page, id)
     if (i === cards.length - 1) return
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }
 })

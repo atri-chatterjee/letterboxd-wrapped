@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 /** Starts the movie and goes on with Next to the slide before the reviews. */
 async function upToReviews(page, options) {
@@ -7,7 +7,7 @@ async function upToReviews(page, options) {
   expect(at, 'the diary should get the reviews slide').toBeGreaterThan(0)
   await startMovie(page)
   for (const { id } of cards.slice(1, at)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
     await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }
@@ -42,7 +42,7 @@ const allShown = () => window.reviews.length === 2 && window.reviews.every((revi
 test('two reviews: both posters together, then the shortest and the longest, word by word', async ({ page, isMobile }) => {
   await upToReviews(page)
   await watchReviews(page)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'year-reviews')
   // All of it is in within a few seconds.
   await page.waitForFunction(allShown, null, { timeout: 5800 })
@@ -70,7 +70,7 @@ for (const { reviews, what, title, quoted } of [
 ]) {
   test(what, async ({ page }) => {
     await upToReviews(page, { reviews })
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'year-reviews')
     const card = page.locator('.card-year-reviews')
     await expect(card.locator('.year-reviews-single h3')).toHaveText(title)
@@ -86,7 +86,7 @@ test('with no reviews there is no reviews slide', async ({ page }) => {
   expect(cards.map((card) => card.id)).not.toContain('year-reviews')
   await startMovie(page)
   for (const { id } of cards.slice(1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
     await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   }

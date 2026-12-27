@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 // The slides that open with the shared rule, by one part of each that is there for every made-up year.
 const SHARED = ['total', 'month-day', 'ratings', 'top-films', 'year-reviews', 'oldest', 'first-last']
@@ -14,7 +14,7 @@ test('slides open picture, headline, small text, and are finished when gone back
   await startMovie(page)
   const seen = []
   for (const { id } of cards.slice(1, -1)) { // the last page has no way back
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
     // The slide before may still be fading out.
     await expect(page.locator(`.card-${id}`)).toHaveCount(1)
@@ -43,7 +43,7 @@ test('with reduced motion nothing arrives, it is just there', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await importZip(page)
   await startMovie(page)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'total')
   expect(await ends(page)).toEqual([])
 })

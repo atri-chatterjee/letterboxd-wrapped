@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, expect, onCard, startMovie, test } from './helpers.js'
+import { button, expect, goNext, onCard, startMovie, test } from './helpers.js'
 
 const LONG = 'The Extraordinarily Unhurried Afternoon of the Lighthouse Keeper Who Would Not Go Home'
 // [title, your rating, TMDB's average out of 10]
@@ -25,7 +25,7 @@ async function play(page, films, { answers = true } = {}) {
 /** Presses Next until the slide with the average rating and the hottest take is up, past the guess slide. */
 async function goToSlide(page) {
   const story = page.locator('.story')
-  for (let i = 0; i < 10 && (await story.getAttribute('data-card')) !== 'ratings'; i += 1) await button(page, 'Next').click()
+  for (let i = 0; i < 10 && (await story.getAttribute('data-card')) !== 'ratings'; i += 1) await goNext(page)
   await onCard(page, 'ratings')
 }
 
@@ -54,7 +54,7 @@ test('shows the average rating, then the film you loved and others did not', asy
   await expect(card.locator('.subtitle')).toHaveText(['Your average rating.', 'Your hottest take.'])
   expect(Math.max(...await ends(page))).toBeLessThan(2) // it is all there soon
   await expect.poll(() => fits(page)).toBe(true)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'tickets')
   await expect(page.locator('.card-tickets')).toHaveCount(1) // the slide before has faded out
   await button(page, 'Previous').click()
@@ -76,7 +76,7 @@ test('stays until the viewer goes on', async ({ page }) => {
   await goToSlide(page)
   await page.waitForTimeout(7000)
   await onCard(page, 'ratings')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'tickets')
 })
 
@@ -99,6 +99,6 @@ test('has the average alone while the lookup has not answered', async ({ page })
   await play(page, LOVED, { answers: false })
   await goToSlide(page)
   await expect(page.locator('.card-ratings section')).toHaveCount(1)
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'top-films') // no posters yet, so no tickets either
 })

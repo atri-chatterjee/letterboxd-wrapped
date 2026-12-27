@@ -1,4 +1,4 @@
-import { button, expect, expectedCards, importZip, onCard, startMovie, test } from './helpers.js'
+import { button, expect, expectedCards, goNext, importZip, onCard, startMovie, test } from './helpers.js'
 
 async function toCinema(page) {
   const cards = (await expectedCards(await importZip(page))).map(({ id }) => id)
@@ -6,7 +6,7 @@ async function toCinema(page) {
   await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('letterboxd-wrapped-films'))?.films ?? {}).length)).toBeGreaterThanOrEqual(15) // every film of the year
   await startMovie(page)
   for (const id of cards.slice(1, cards.indexOf('cinema') + 1)) {
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, id)
   }
 }
@@ -44,7 +44,7 @@ test('the cinema comes before the persona, and everything fits', async ({ page }
   await page.setViewportSize({ width: 844, height: 390 })
   await expect(() => fits(page)).toPass() // the layout takes a few frames to follow
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-side.png` })
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'type')
   await button(page, 'Previous').click()
   await onCard(page, 'cinema')

@@ -1,4 +1,4 @@
-import { button, expect, importZip, onCard, startMovie, story, test } from './helpers.js'
+import { button, expect, goNext, importZip, onCard, startMovie, story, test } from './helpers.js'
 
 const PHOTOS = 'https://image.tmdb.org/t/p/h632'
 const ADA = 'Ada Bartholomew-Featherstonehaugh Longname'
@@ -63,7 +63,7 @@ async function toPeople(page) {
   for (let i = 0; i < 20; i++) {
     const at = await story(page).getAttribute('data-card')
     if (at === 'director' || at === 'credits') return at
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(story(page)).not.toHaveAttribute('data-card', at)
   }
   throw new Error('No credits')
@@ -159,7 +159,7 @@ test('the director and the actor, side by side', async ({ page }) => {
   expect(await titles(1)).toEqual(['Marigold Run', 'Salt and Static', 'Ashfall Motel'])
   await button(page, 'Previous').click()
   await expect(story(page)).not.toHaveAttribute('data-card', 'director')
-  await button(page, 'Next').click()
+  await goNext(page)
   await onCard(page, 'director')
   expect(sent.filter((item) => item.title === undefined).every((item) => Object.keys(item).join() === 'id')).toBe(true)
 })
@@ -197,7 +197,7 @@ test('the hours slide, drawn', async ({ page }) => {
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   for (let i = 0; i < 8 && (await story(page).getAttribute('data-card')) !== 'hours'; i++) {
     const at = await story(page).getAttribute('data-card')
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(story(page)).not.toHaveAttribute('data-card', at)
   }
   await onCard(page, 'hours')

@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource-variable/libre-franklin": "^5.3.1",
     "@fontsource/young-serif": "^5.3.1",
+    "@vercel/analytics": "^2.0.1",
     "jszip": "^3.10.2",
     "motion": "^15.0.3",
     "papaparse": "^5.7.2",

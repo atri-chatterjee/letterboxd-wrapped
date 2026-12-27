@@ -9,6 +9,8 @@ const box = async (locator) => locator.boundingBox()
 test.beforeEach(async ({ page, context }) => {
   await context.route('https://letterboxd.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'pretend export' }))
   await page.goto('/')
+  // The app can draw after the page has "loaded"; a file dropped before then has nothing to take it.
+  await expect(link(page, 'Get my data')).toBeVisible()
 })
 
 async function opensExport(page, context, control, url) {
@@ -53,6 +55,45 @@ test('"I already have my data" goes to "Import" by keyboard', async ({ page }) =
   await expect(button(page, 'Import')).toBeFocused()
   await expect(page.getByText('On Letterboxd, tap “Export your data”.')).toBeHidden()
 })
+
+test('a dropped file is taken from the moment the page shows', async ({ page }) => {
+  // Asks as soon as the buttons are in the page, before anything else can run.
+  await page.addInitScript(() => {
+    new MutationObserver((_, watch) => {
+      if (!document.querySelector('.lobby-actions')) return
+      watch.disconnect()
+      window.takenAtOnce = !window.dispatchEvent(new DragEvent('dragover', { cancelable: true }))
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => window.takenAtOnce)).toBe(true)
+})
+
+// A file or a click can arrive as soon as the page shows, before React has run the page's first effects.
+for (const way of ['dropped', 'chosen', 'asked for']) {
+  test(`"Import" ${way} the moment the page shows is handled, and has the focus`, async ({ page }) => {
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.addInitScript((way) => {
+      new MutationObserver((_, watch) => {
+        if (!document.querySelector('.lobby-actions')) return
+        watch.disconnect()
+        // "I already have my data", or a file that isn't a diary.
+        if (way === 'asked for') return document.querySelector('.other-step').click()
+        const data = new DataTransfer()
+        data.items.add(new File(['Item,Count\nEggs,6\n'], 'shopping.csv', { type: 'text/csv' }))
+        if (way === 'dropped') return window.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+        const input = document.querySelector('input[type=file]')
+        input.files = data.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      }).observe(document, { childList: true, subtree: true })
+    }, way)
+    await page.reload()
+    await expect(button(page, 'Import')).toBeFocused()
+    if (way !== 'asked for') await expect(page.getByRole('status')).toHaveText(/isn't a Letterboxd diary/)
+    expect(errors).toEqual([])
+  })
+}
 
 test('a wrong file dropped on the first step leaves "Import" with the reason', async ({ page }) => {
   await page.evaluate(() => {

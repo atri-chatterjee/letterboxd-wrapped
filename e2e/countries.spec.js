@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { button, expect, onCard, ready, startMovie, story, test } from './helpers.js'
+import { button, expect, goNext, onCard, ready, startMovie, story, test } from './helpers.js'
 
 const CODES = ['US', 'FR', 'JP', 'GB', 'KR', 'IT', 'DE', 'IN', 'ES', 'MX', 'CA', 'DK', 'SE', 'IR', 'BR', 'PL', 'SN', 'NZ', 'AR', 'TH',
   'NP', 'CH', 'QA', 'BE', 'HK', 'TW', 'NO', 'RU', 'CN', 'EG', 'LB', 'CL', 'CO', 'ZA', 'AU']
@@ -43,7 +43,7 @@ async function goTo(page, id) {
     passed.push(at)
     if (at === id) return passed
     const label = await page.locator('.progress').getAttribute('aria-label')
-    await button(page, 'Next').click()
+    await goNext(page)
     await expect(page.locator('.progress')).not.toHaveAttribute('aria-label', label)
     await expect(page.locator('.card')).toHaveCount(1)
   }
@@ -76,7 +76,7 @@ for (const count of [2, 3, 7, 20, 35]) {
     await open(page, count)
     await goTo(page, 'countries')
     await onCard(page, 'countries')
-    await expect(page.getByRole('heading', { name: `Your films came from ${count} countries` })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Your films came from ${count} different countries` })).toBeVisible()
     await expect(page.locator('.countries-row img')).toHaveCount(count)
     await expect(page.getByRole('img', { name: /^United States, France/ })).toBeVisible()
     const areas = await page.locator('.countries-row img').evaluateAll((flags) => flags.map((f) => f.width * f.height))
@@ -89,15 +89,15 @@ for (const count of [2, 3, 7, 20, 35]) {
     }
     await button(page, 'Previous').click()
     await onCard(page, 'cinema')
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'countries')
-    await button(page, 'Next').click()
+    await goNext(page)
     await onCard(page, 'type')
     await button(page, 'Previous').click()
     await onCard(page, 'countries')
     await expect(page.locator('.card[data-back]')).toHaveCount(1) // shown finished
     await expect(page.locator('.story-bottom [aria-disabled=true]')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: `Your films came from ${count} countries` })).toHaveCSS('opacity', '1')
+    await expect(page.getByRole('heading', { name: `Your films came from ${count} different countries` })).toHaveCSS('opacity', '1')
   })
 }
 
