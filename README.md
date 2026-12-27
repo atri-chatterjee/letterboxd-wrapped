@@ -41,6 +41,8 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 
 **What is sent:** when the app shows a year, every film you logged in that year is looked up, by title and year only, unless its answer is still remembered. That includes your latest year (in January, the year before). A film that isn't found, or is little known, is also searched among TMDB's TV shows. Once the posters are in, each matched film's directors, cast, running time and countries are asked for by its TMDB id, in one request, for the director and actor card, the hours watched card and the countries slide, which also goes by the language of the film. Your browser then loads the images from TMDB. Without a key, nothing is sent.
 
+**Visitor count:** on Vercel, [Vercel Web Analytics](https://vercel.com/docs/analytics) counts page visits. It sends the page's address with nothing after `?` or `#`, and the site you came from; Vercel also works out your country or region, browser, system and kind of device. It sets no cookies. Nothing from your export goes to it: no films, ratings, reviews, dates, usernames or file names. It is off everywhere else.
+
 **TV shows:** Letterboxd also lists some TV shows, mostly miniseries. An entry is left out of your year if a TV show has its title and started within a year of it, and no TMDB movie with that title is as close in year, or the show is far better known. If the lookup fails, the entry stays in. A single episode, listed as "Series: Episode", counts as a film and shows its season's poster. Your saved diary isn't changed. The lookup has until you go past the opening slide; a show found later stays in until you start the story again.
 
 **Where it works:** with `make start`, and on Vercel (see below). The key stays on the server, never in the browser. Any other build (`npm run build`) has no server, so it has no posters, hottest take card, director and actor card, hours card, countries slide or cinema slide, and TV shows count as films.
@@ -50,6 +52,7 @@ The app can look up posters and genres, and spot TV shows, on [TMDB](https://www
 1. Import the repository at [vercel.com/new](https://vercel.com/new). Vercel detects Vite.
 2. Add `TMDB_API_KEY` under **Environment Variables**, then deploy. The build reads it too, so redeploy after adding or changing it.
 3. Anyone can call `/api/posters`, and each call uses your key. Under **Firewall**, add a rate limit for that path: 300 requests per 60 seconds per IP leaves room for a year of about 1,000 films.
+4. To see visitor numbers, open **Analytics** in the Vercel project and choose **Enable**, then deploy again. The build command in `vercel.json` sets `COUNT_VISITS=1`, which puts the counter in.
 
 ## Other commands
 

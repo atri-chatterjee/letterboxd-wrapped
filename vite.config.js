@@ -29,12 +29,14 @@ function preloadMovie() {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const { TMDB_API_KEY } = loadEnv(mode, import.meta.dirname, 'TMDB_')
   return {
     plugins: [react(), preloadMovie(), postersPlugin({ apiKey: TMDB_API_KEY, hosted: process.env.POSTERS_API === '1' })],
     // All the styles come with the first page, in the order they always had. Only the movie's script waits.
     build: { cssCodeSplit: false },
+    // Visits are counted only where Vercel builds the app, as vercel.json asks.
+    define: { 'import.meta.env.COUNT_VISITS': JSON.stringify(command === 'build' && process.env.COUNT_VISITS === '1') },
     test: { environment: 'node', include: ['tests/**/*.test.js'] },
   }
 })

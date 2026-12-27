@@ -16,12 +16,13 @@ Letterboxd Wrapped turns a Letterboxd export ZIP into a tap-through "movie" abou
 
 - Vite allows one dev server per project folder. If one is already running, use it, or test a build with `npm run preview`.
 - `.github/workflows/test.yml` runs `npm test`, the Vercel build and the browser tests on every pull request and on pushes to `main`. The browser tests are two jobs side by side, one for each Playwright project (desktop and phone), each stopped after 35 minutes of testing (40 for the job); a new project needs adding there. It holds a copy of the build command in `vercel.json`, and needs no secrets or `.env`. Keep it that way: the repo is public.
-- A plain build has no posters, director and actor slide, hours slide, countries slide, hottest take or cinema slide. Vercel builds with `POSTERS_API=1` (see `vercel.json`).
+- A plain build has no posters, director and actor slide, hours slide, countries slide, hottest take or cinema slide. Vercel builds with `POSTERS_API=1 COUNT_VISITS=1` (see `vercel.json`).
 - `make stats` reads a real export ZIP in the project folder and prints it. Don't run it.
 
 ## Map
 
 - `src/App.jsx`: screens, the poster lookup, and settling each story.
+- `src/analytics.js`: Vercel Web Analytics, page visits only. `main.jsx` loads it after the page, and only in a build with `COUNT_VISITS=1`; it stays off on localhost. Nothing waits for it.
 - `src/story/loadStory.js`: the movie's script loads apart from the first page, in the background, with one reload if it fails. With a saved diary the build asks for it alongside the first page (`preloadMovie` in `vite.config.js`). Don't import `StoryPlayer.jsx` or anything only the movie needs into the first page. Styles stay in one file (`cssCodeSplit: false`).
 - `src/story/cards.js`: slide order and when each slide is skipped.
 - `src/story/tickets.js`: which films get a ticket, and the fact on each. `Reveal.jsx`: teased slides.
@@ -44,6 +45,7 @@ Adding a slide takes an entry in `cards.js`, words in `cardText.js`, a component
 3. Answers are saved in `localStorage` for 30 days (`src/data/savedFilms.js`). **Raise `VERSION` there whenever film matching or the answer format changes**, or old answers stay.
 4. The diary and each year's persona are saved in the browser too. "Use a different file" clears all of it.
 5. The film list and persona are settled once per story, so nothing changes while it plays.
+6. On Vercel, page visits go to Vercel Web Analytics, with nothing after `?` or `#` in the address (the referring site goes too). Never give it films, ratings, reviews, dates, usernames, file names or custom events.
 
 ## Product rules
 
