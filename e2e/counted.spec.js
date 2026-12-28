@@ -28,7 +28,7 @@ const STAND_IN = `(() => {
 })()`
 
 /** Opens the counting build with a diary of two years. `script` answers the request for Vercel's script. */
-async function open(page, script = (route) => route.fulfill({ contentType: 'text/javascript', body: STAND_IN })) {
+async function open(page, script = (route) => route.fulfill({ contentType: 'text/javascript', body: STAND_IN }), { importing = true } = {}) {
   const sent = []
   await page.exposeFunction('record', (url) => sent.push(url))
   await page.route(`${SITE}/**`, (route) => {
@@ -40,6 +40,7 @@ async function open(page, script = (route) => route.fulfill({ contentType: 'text
     return route.fulfill({ contentType: TYPES[extname(file)], body: readFileSync(file) })
   })
   await page.goto(`${SITE}/?name=made-up#diary`, { waitUntil: 'domcontentloaded' }) // a script that never comes holds up `load`
+  if (!importing) return sent
   await page.locator('input[type=file]').setInputFiles(await makeZip())
   await expect(button(page, 'Start the movie')).toBeVisible()
   return sent
@@ -81,6 +82,21 @@ test('a movie started while the counter is still on its way is counted once it a
   expect(sent).toEqual([])
   arrive()
   await expect.poll(() => sent).toEqual([VISIT, MOVIE])
+})
+
+test('the example is counted as its own page, once, and never as a movie', async ({ page }) => {
+  const sent = await open(page, undefined, { importing: false })
+  await expect.poll(() => sent).toEqual([VISIT])
+  for (let time = 0; time < 2; time += 1) {
+    await button(page, 'See an example').click()
+    await onCard(page, 'opening', { timeout: 15_000 })
+    await closeToLastPage(page)
+    await button(page, 'Make yours').click()
+  }
+  await expect.poll(() => sent).toEqual([VISIT, `${SITE}/demo`])
+  await page.locator('input[type=file]').setInputFiles(await makeZip())
+  await startMovie(page)
+  await expect.poll(() => sent).toEqual([VISIT, `${SITE}/demo`, MOVIE])
 })
 
 for (const [name, script] of [

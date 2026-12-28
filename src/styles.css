@@ -104,7 +104,7 @@ button:disabled { cursor: default; }
 .lobby-actions { display: grid; justify-content: center; justify-items: center; gap: 0.25rem; }
 /* One size for both steps, so nothing moves when the button changes. */
 .import { display: flex; }
-.import .button { display: grid; place-items: center; width: 11rem; height: 3.25rem; text-decoration: none; }
+.import .button { display: grid; place-items: center; width: 11rem; height: 3.25rem; padding-inline: 0.5rem; white-space: nowrap; text-decoration: none; }
 /* Only where there is a mouse to drag with. An outline takes no room, so its two looks don't shift anything. */
 .drop-hint { display: none; }
 .drop-zone:has(.site-hint) { display: grid; justify-items: center; gap: 0.625rem; }

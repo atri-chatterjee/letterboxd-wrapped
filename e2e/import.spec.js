@@ -10,7 +10,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.route('https://letterboxd.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'pretend export' }))
   await page.goto('/')
   // The app can draw after the page has "loaded"; a file dropped before then has nothing to take it.
-  await expect(link(page, 'Get my data')).toBeVisible()
+  await expect(link(page, 'Get my Wrapped')).toBeVisible()
 })
 
 async function opensExport(page, context, control, url) {
@@ -23,13 +23,13 @@ async function opensExport(page, context, control, url) {
   await expect(page).toHaveURL('/')
 }
 
-test('"Get my data" opens the export, and "Import" takes its place', async ({ page, context, isMobile }) => {
+test('"Get my Wrapped" opens the export, and "Import" takes its place', async ({ page, context, isMobile }) => {
   const url = isMobile ? SETTINGS : DOWNLOAD
   const hint = page.getByText('On Letterboxd, tap “Export your data”.')
   await expect(hint).toBeHidden()
   await expect(button(page, 'Import')).toHaveCount(0)
-  const before = await box(link(page, 'Get my data'))
-  await opensExport(page, context, link(page, 'Get my data'), url)
+  const before = await box(link(page, 'Get my Wrapped'))
+  await opensExport(page, context, link(page, 'Get my Wrapped'), url)
   await expect(button(page, 'Import')).toBeFocused()
   await expect(hint).toBeVisible({ visible: isMobile })
   expect(await box(button(page, 'Import'))).toEqual(before)
@@ -45,7 +45,7 @@ test('an iPad that says it is a Mac gets the settings page', async ({ page, cont
     Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 })
   })
   await page.reload()
-  await opensExport(page, context, link(page, 'Get my data'), SETTINGS)
+  await opensExport(page, context, link(page, 'Get my Wrapped'), SETTINGS)
   await expect(page.getByText('On Letterboxd, tap “Export your data”.')).toBeVisible()
 })
 
@@ -121,7 +121,7 @@ test('a computer shows where to drop, on both steps; a phone does not', async ({
   await drag(page, 'dragleave')
   await expect(hint).toBeHidden()
 
-  const before = await box(link(page, 'Get my data'))
+  const before = await box(link(page, 'Get my Wrapped'))
   await button(page, 'I already have my data').click()
   await expect(hint).toHaveText('or drop your ZIP here')
   await expect(hint).toBeVisible()

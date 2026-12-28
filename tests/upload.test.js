@@ -14,10 +14,10 @@ const expectExportInNewTab = (html, url = 'https://letterboxd.com/data/export/')
 describe('the import page', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('starts with "Get my data" alone, and a way past it', () => {
+  it('starts with "Get my Wrapped" alone, and a way past it', () => {
     const html = render()
     expectExportInNewTab(html)
-    expect(html).toContain('>Get my data</a>')
+    expect(html).toContain('>Get my Wrapped</a>')
     expect(html).toContain('>I already have my data</button>')
     expect(html).not.toContain('>Import<')
     expect(html).toContain('data-box="false"')
@@ -62,7 +62,7 @@ describe('the import page', () => {
     expect(html).not.toContain('Export your data')
   })
 
-  it('shows the line about the button only after "Get my data" on a phone', () => {
+  it('shows the line about the button only after "Get my Wrapped" on a phone', () => {
     device('Mozilla/5.0 (iPhone)', 5, true)
     for (const [step, shown] of [[null, false], ['yes', false], ['site', true]]) {
       vi.stubGlobal('sessionStorage', { getItem: () => step })

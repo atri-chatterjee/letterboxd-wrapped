@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import letterboxdLogo from '../assets/letterboxd-logo-h.svg?no-inline'
 import { parseUpload } from '../data/parseExport.js'
 import { isHandheld } from './device.js'
+import { LOADING } from './loading.js'
+import ExampleLink from '../demo/ExampleLink.jsx'
 
 // Downloads the export for someone signed in to Letterboxd.
 // Tested fallback, a plain page with an "Export Data" link: https://letterboxd.com/user/exportdata/
@@ -39,7 +41,7 @@ const ERRORS = {
 }
 const OTHER_ERROR = "That file couldn't be read. Export your data from Letterboxd again and choose the new file."
 
-export default function UploadScreen({ onEntries }) {
+export default function UploadScreen({ onEntries, onExample, loading }) {
   const input = useRef(null)
   const [status, setStatus] = useState('idle') // idle | dragging | reading
   const [error, setError] = useState(null)
@@ -120,7 +122,7 @@ export default function UploadScreen({ onEntries }) {
       ? 'Let go to open your export.'
       : status === 'reading'
         ? 'Reading your diary.'
-        : error
+        : error ?? LOADING[loading]
 
   return (
     <>
@@ -146,11 +148,11 @@ export default function UploadScreen({ onEntries }) {
                   ) : (
                     // Waits for the new tab: a link taken off the page during its own click opens nothing.
                     <a className="button" {...exportLink(handheld)} onClick={() => setTimeout(getData)}>
-                      Get my data
+                      Get my Wrapped
                     </a>
                   )}
                 </div>
-                {/* Holds its space from the start, so "Import" lands where "Get my data" was. */}
+                {/* Holds its space from the start, so "Import" lands where "Get my Wrapped" was. */}
                 {handheld && (
                   <p className="site-hint" data-shown={wentToSite}>On Letterboxd, tap “Export your data”.</p>
                 )}
@@ -177,6 +179,7 @@ export default function UploadScreen({ onEntries }) {
         <p className="subtitle" role="status">
           <span>{subtitle}</span>
         </p>
+        <ExampleLink onClick={onExample} disabled={status === 'reading'} />
       </main>
       <div className="bar" />
     </>

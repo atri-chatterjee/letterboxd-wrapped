@@ -18,7 +18,7 @@ test('"Use a different file" goes back to importing, and stays there', async ({ 
   await expect(page.locator('.progress')).toHaveAttribute('data-settled', 'true')
   await button(page, 'Close').click()
   await button(page, 'Use a different file').click()
-  const first = page.getByRole('link', { name: 'Get my data', exact: true })
+  const first = page.getByRole('link', { name: 'Get my Wrapped', exact: true })
   await expect(first).toBeVisible()
   await expect(story(page)).toHaveCount(0)
   await page.reload()

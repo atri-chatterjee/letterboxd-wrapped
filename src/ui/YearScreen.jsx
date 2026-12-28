@@ -1,9 +1,5 @@
 import letterboxdLogo from '../assets/letterboxd-logo-h.svg?no-inline'
-
-const LOADING = {
-  waiting: 'Loading the movie.',
-  failed: "The movie couldn't be loaded. Check your connection, then start it again.",
-}
+import { LOADING } from './loading.js'
 
 /** `loading` is set while the movie's code is on its way, or when it wouldn't come. */
 export default function YearScreen({ onStart, loading }) {

@@ -26,6 +26,7 @@ import { usePhone, useSwipe } from './useSwipe.js'
 const FIRST_CARDS = [{ id: 'opening' }, { id: 'total' }]
 
 const SKIPPED = 'skipped' // the hours' place when the running times came too late
+const SAVED = { load: loadAsked, save: saveAsked } // the guess order, remembered in the browser
 
 // How a card comes and goes. With a `step`, on a phone, the two move together like one page, `rest` px of
 // the way being left after the finger; without one they fade.
@@ -40,7 +41,7 @@ const CARD_MOVES = {
  * One year's story; give each year its own `key`, so nothing carries over from the last one.
  * `stats` is null until the films are settled. onSettle asks for that at once, when a card needs them.
  */
-export default function StoryPlayer({ year, otherYears, stats: latest, onSettle, onYear, onForget }) {
+export default function StoryPlayer({ year, otherYears, stats: latest, onSettle, onYear, onForget, asked: memory = SAVED, onOwn }) {
   // The five top films the viewer has been shown. Every slide after goes by them (see withFive).
   const [five, setFive] = useState(null)
   const stats = useMemo(() => withFive(latest, five), [latest, five])
@@ -58,7 +59,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
   const seen = useRef(new Set())
   // The guess card's choices are taken as it opens, and stay. From then on it is the one question of this
   // play, so going back asks it again. Playing again asks the next one.
-  const [last, setLast] = useState(loadAsked) // as it was when this play began
+  const [last, setLast] = useState(memory.load) // as it was when this play began
   const [opened, setOpened] = useState(null) // { run, ask, guess, picked }
   // Only the guess card is still open to change: a question that can't be asked yet gives way to another.
   const before = reached.current.cards.slice(0, reached.current.count)
@@ -124,7 +125,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
   // Only a question that has been on screen counts as asked.
   const asked = guessing && opened?.run === run ? opened.guess : null
   useEffect(() => {
-    if (asked) saveAsked(asked)
+    if (asked) memory.save(asked)
   }, [asked])
   // A poster can fail just as the card opens. Then there is nothing to ask.
   const missed = guessing && opened?.run === run && !opened.guess
@@ -171,11 +172,12 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
         setFive(null)
         reached.current = { cards: [], count: 0 }
         setOpened(null)
-        setLast(loadAsked())
+        setLast(memory.load())
         restart()
       }}
       onYear={onYear}
       onForget={onForget}
+      onOwn={onOwn}
     />
   )
   // A card gone back to is already finished; the countdown, the last card and a missed guess have nothing to wait for.
@@ -237,6 +239,7 @@ export default function StoryPlayer({ year, otherYears, stats: latest, onSettle,
         <div className="story-controls">
           {/* The summary has nowhere to close to. Hidden rather than removed, so nothing moves. */}
           <IconButton label="Close" edge="left" onClick={() => close(finish)} style={{ visibility: isLast ? 'hidden' : undefined }} />
+          {onOwn && <p className="example-mark">Example</p>}
           <Replay show={arrivedAll && !ticketsNow?.midway && Boolean(Design) && !counting && !isLast && !guessing && !reducedMotion}
             onReplay={() => { teased.current.delete(card.id); replay() }} />
         </div>
