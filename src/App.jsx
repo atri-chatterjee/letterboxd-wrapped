@@ -3,7 +3,7 @@ import { preload } from './data/images.js'
 import { answersFor, fetchPosters, getPosterFilms, withoutAnswer, withoutShows, withPosters } from './data/posters.js'
 import { clearDiary, loadDiary, loadReviews, saveDiary } from './data/savedDiary.js'
 import { clearFilms, loadFilms, saveFilms } from './data/savedFilms.js'
-import { clearAsked } from './data/savedGuess.js'
+import { askedInMemory, clearAsked } from './data/savedGuess.js'
 import { clearTypes, loadTypes, saveType } from './data/savedTypes.js'
 import { useDirector } from './data/useDirector.js'
 import { getOpeningYear, getStats, getYears } from './stats/getStats.js'
@@ -11,14 +11,18 @@ import { settleType } from './stats/settleType.js'
 import { getStory, loadStory, reloadOnce, takeReload } from './story/loadStory.js'
 import UploadScreen from './ui/UploadScreen.jsx'
 import YearScreen from './ui/YearScreen.jsx'
-import { countMovieStart } from './visits.js'
+import { countDemoStart, countMovieStart } from './visits.js'
 
 const HAS_POSTERS = Boolean(import.meta.env.HAS_POSTERS)
 
 export default function App() {
-  const [entries, setEntries] = useState(loadDiary) // null until there is a diary
-  const [reviews, setReviews] = useState(loadReviews)
-  const [year, setYear] = useState(() => entries && getOpeningYear(entries, new Date()))
+  const [ownEntries, setEntries] = useState(loadDiary) // null until there is a diary
+  const [ownReviews, setReviews] = useState(loadReviews)
+  const [ownYear, setYear] = useState(() => ownEntries && getOpeningYear(ownEntries, new Date()))
+  // The example, while it plays: a made-up diary in the viewer's place. Nothing of the viewer's own is read or
+  // saved for it, only the poster answers, which are the same for everyone.
+  const [demo, setDemo] = useState(null) // { year, entries, reviews, asked }
+  const { entries, reviews, year } = demo ?? { entries: ownEntries, reviews: ownReviews, year: ownYear }
   const [playing, setPlaying] = useState(false)
   // Settled while the story opens: the diary without TV shows, and what was known about its films then.
   const [story, setStory] = useState(null) // { entries, details, type }
@@ -70,8 +74,9 @@ export default function App() {
   const settle = () => {
     if (story) return
     const kept = withoutShows(entries, posters)
-    const { type, remember } = settleType(getStats(kept, year, posters), posters, loadTypes(), { finished: ready, hasLookup: HAS_POSTERS })
-    if (remember) saveType(year, type)
+    const saved = demo ? {} : loadTypes()
+    const { type, remember } = settleType(getStats(kept, year, posters), posters, saved, { finished: ready, hasLookup: HAS_POSTERS })
+    if (remember && !demo) saveType(year, type)
     setStory((now) => now ?? { entries: kept, details: posters, type })
   }
   useLayoutEffect(() => {
@@ -112,7 +117,36 @@ export default function App() {
     if (takeReload() && entries) start()
     else loadStory().catch(() => {})
   }, [])
+  // The example's diary is fetched only now, with the movie if that isn't here yet. It never reloads the page:
+  // that would start the viewer's own movie.
+  const wantsExample = useRef(false)
+  const startExample = () => {
+    if (asked.current) return
+    asked.current = true
+    wantsExample.current = true
+    setLoading('waiting')
+    Promise.all([import('./demo/demoDiary.js'), loadStory().catch(loadStory)])
+      .then(
+        ([{ demoDiary }]) => {
+          if (!wantsExample.current) return // a file was imported meanwhile
+          setLoading(null)
+          setDemo({ ...demoDiary(), asked: askedInMemory() })
+          setStory(null)
+          setPlaying(true)
+          countDemoStart()
+        },
+        () => setLoading('failed'),
+      )
+      .finally(() => (asked.current = false))
+  }
+  const leaveExample = () => {
+    setDemo(null)
+    setStory(null)
+    setPlaying(false)
+  }
   const open = (diary, found) => {
+    wantsExample.current = false
+    setLoading(null)
     clearTypes() // a new diary starts afresh
     clearAsked()
     setEntries(diary)
@@ -135,15 +169,17 @@ export default function App() {
   const StoryPlayer = getStory() // here whenever `playing` is true
   let screen
   if (!entries) {
-    screen = <UploadScreen onEntries={open} />
+    screen = <UploadScreen onEntries={open} onExample={startExample} loading={loading} />
   } else if (!playing) {
     screen = <YearScreen onStart={start} loading={loading} />
   } else {
     screen = (
       <StoryPlayer
-        key={year}
+        key={demo ? 'demo' : year}
         year={year}
         otherYears={getYears(entries).filter((other) => other !== year)}
+        asked={demo?.asked}
+        onOwn={demo ? leaveExample : undefined}
         stats={directedStats}
         onSettle={settle}
         onYear={play}

@@ -10,3 +10,7 @@ export function countVisit() {
 export function countMovieStart() {
   if (import.meta.env.COUNT_VISITS) load().then((module) => module.countMovie()).catch(() => {})
 }
+
+export function countDemoStart() {
+  if (import.meta.env.COUNT_VISITS) load().then((module) => module.countDemo()).catch(() => {})
+}

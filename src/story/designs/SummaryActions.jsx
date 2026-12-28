@@ -1,3 +1,4 @@
+import ExampleEnd from '../../demo/ExampleEnd.jsx'
 import './SummaryActions.css'
 
 /**
@@ -24,8 +25,9 @@ function YearSelect({ years, onYear }) {
   )
 }
 
-/** Everything to do after the movie. `years` are the diary's other years, newest first. */
-export default function SummaryActions({ image, years, onSave, onRestart, onYear, onForget }) {
+/** Everything to do after the movie. `years` are the diary's other years, newest first. `onOwn` is given after the example. */
+export default function SummaryActions({ image, years, onSave, onRestart, onYear, onForget, onOwn }) {
+  if (onOwn) return <ExampleEnd onOwn={onOwn} onRestart={onRestart} />
   return (
     // A tap that just misses a button must not turn the page.
     <div className="summary-actions" onPointerDown={(event) => event.stopPropagation()}>

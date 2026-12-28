@@ -5,12 +5,12 @@ import config from '../vite.config.js'
 
 vi.mock('@vercel/analytics', () => ({ inject: vi.fn(), pageview: vi.fn() }))
 
-let cleanEvent, countVisits, countMovie, script
+let cleanEvent, countVisits, countMovie, countDemo, script
 beforeEach(async () => {
   script = new EventTarget() // stands for the tag inject() adds
   vi.stubGlobal('document', { head: { querySelector: () => script } })
   vi.resetModules() // a new page load
-  ;({ cleanEvent, countVisits, countMovie } = await import('../src/analytics.js'))
+  ;({ cleanEvent, countVisits, countMovie, countDemo } = await import('../src/analytics.js'))
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -53,8 +53,19 @@ describe('counting movies started', () => {
     countMovie()
     expect(pageview).toHaveBeenCalledExactlyOnceWith({ route: '/movie', path: '/movie' })
   })
+  it('counts an example apart from a movie, each once', async () => {
+    countVisits('a.example')
+    const sent = countDemo()
+    expect(countDemo()).toBeUndefined()
+    scriptRuns()
+    await sent
+    expect(pageview).toHaveBeenCalledExactlyOnceWith({ route: '/demo', path: '/demo' })
+    await countMovie()
+    expect(pageview).toHaveBeenLastCalledWith({ route: '/movie', path: '/movie' })
+  })
   it('sends nothing where visits are not counted', () => {
     countVisits('localhost')
+    expect(countDemo()).toBeUndefined()
     expect(countMovie()).toBeUndefined()
     expect(pageview).not.toHaveBeenCalled()
   })

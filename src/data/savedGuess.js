@@ -36,6 +36,12 @@ export function saveAsked({ kind, date }) {
   if (date) write(DATE, date)
 }
 
+/** The same pair, kept only as long as it is held: for the example, which saves nothing. */
+export function askedInMemory() {
+  let last = { kind: null, date: null }
+  return { load: () => last, save: ({ kind, date }) => { last = { kind, date: date ?? last.date } } }
+}
+
 export function clearAsked() {
   unsaved.clear()
   try {
