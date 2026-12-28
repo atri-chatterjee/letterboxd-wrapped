@@ -22,7 +22,7 @@ No `make`? Run `npm install`, then `npm run dev`.
 
 ## Get your Letterboxd data
 
-1. In the app, choose **Get my data**. On a computer it opens Letterboxd's export in a new tab, and the ZIP downloads. On a phone or tablet it opens the Data settings page on the Letterboxd website (not the app, which has no export); tap **Export your data** there.
+1. In the app, choose **Get my Wrapped**. On a computer it opens Letterboxd's export in a new tab, and the ZIP downloads. On a phone or tablet it opens the Data settings page on the Letterboxd website (not the app, which has no export); tap **Export your data** there.
 2. Back in the app, the button now reads **Import**. Choose it (if you already had your data, choose **I already have my data** first) and pick the ZIP you downloaded, or drop it on the page (on a computer, a box around **Import** says so). If your computer unzipped it, use `diary.csv`. A file over 100 MB, or a diary or reviews file over 100 MB unzipped, is refused.
 
 Only films logged with a date count.

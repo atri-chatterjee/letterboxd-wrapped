@@ -148,11 +148,11 @@ export default function UploadScreen({ onEntries, onExample, loading }) {
                   ) : (
                     // Waits for the new tab: a link taken off the page during its own click opens nothing.
                     <a className="button" {...exportLink(handheld)} onClick={() => setTimeout(getData)}>
-                      Get my data
+                      Get my Wrapped
                     </a>
                   )}
                 </div>
-                {/* Holds its space from the start, so "Import" lands where "Get my data" was. */}
+                {/* Holds its space from the start, so "Import" lands where "Get my Wrapped" was. */}
                 {handheld && (
                   <p className="site-hint" data-shown={wentToSite}>On Letterboxd, tap “Export your data”.</p>
                 )}
